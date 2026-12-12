@@ -2,7 +2,12 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import clsx from 'clsx';
 import type { Note } from '../types';
 import { findExpressionBeforeCursor, tryEvaluate } from '../lib/calculator';
-import { autoCorrectBeforeBoundary, isWordBoundary } from '../lib/autocorrect';
+import {
+  autoCorrectBeforeBoundary,
+  isWordBoundary,
+  undoAutoCorrection,
+  type CorrectionUndo
+} from '../lib/autocorrect';
 
 interface Props {
   note: Note;
@@ -25,12 +30,14 @@ export default function Editor({
   const lastSignalToken = useRef<number | undefined>(undefined);
   const lastFocusToken = useRef<number | undefined>(undefined);
   const lastNoteIdRef = useRef(note.id);
-  const lastCorrectionRef = useRef<{
-    from: string;
-    to: string;
-    position: number;
-    time: number;
-  } | null>(null);
+  const lastCorrectionRef = useRef<CorrectionUndo | null>(null);
+
+  useEffect(() => {
+    const last = lastCorrectionRef.current;
+    if (last && (last.noteId !== note.id || last.correctedText !== note.content)) {
+      lastCorrectionRef.current = null;
+    }
+  }, [note.id, note.content]);
 
   useEffect(() => {
     if (!flash) return;
@@ -82,30 +89,18 @@ export default function Editor({
         !e.altKey &&
         (e.key === 'z' || e.key === 'Z')
       ) {
-        const c = lastCorrectionRef.current;
-        if (c && Date.now() - c.time < 5000) {
-          const ta = e.currentTarget;
-          const expected = c.to;
-          const actual = ta.value.slice(c.position, c.position + expected.length);
-          if (actual === expected) {
-            e.preventDefault();
-            const newText =
-              ta.value.slice(0, c.position) +
-              c.from +
-              ta.value.slice(c.position + expected.length);
-            onChange({ content: newText });
-            const newCursor = c.position + c.from.length;
-            requestAnimationFrame(() => {
-              if (textareaRef.current) {
-                textareaRef.current.selectionStart = newCursor;
-                textareaRef.current.selectionEnd = newCursor;
-                textareaRef.current.focus();
-              }
-            });
-            lastCorrectionRef.current = null;
-            return;
-          }
-        }
+        const last = lastCorrectionRef.current;
+        lastCorrectionRef.current = null;
+        if (!last) return;
+        const undo = undoAutoCorrection(last, note.id, e.currentTarget.value, Date.now());
+        if (!undo) return;
+
+        e.preventDefault();
+        onChange({ content: undo.newText });
+        requestAnimationFrame(() => {
+          textareaRef.current?.setSelectionRange(undo.newCursor, undo.newCursor);
+        });
+        return;
       }
 
       // Inline calculator: 4+5+6=  →  4+5+6= 15
@@ -166,12 +161,14 @@ export default function Editor({
         lastCorrectionRef.current = {
           from: correction.from,
           to: correction.to,
-          position: correction.start,
+          start: correction.start,
+          noteId: note.id,
+          correctedText: next,
           time: Date.now()
         };
       }
     },
-    [onChange]
+    [note.id, onChange]
   );
 
   return (

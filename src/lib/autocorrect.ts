@@ -40,6 +40,29 @@ export interface Correction {
   start: number;
 }
 
+export interface CorrectionUndo extends Pick<Correction, 'from' | 'to' | 'start'> {
+  noteId: string;
+  correctedText: string;
+  time: number;
+}
+
+// A matching word at the same offset isn't enough: a pane can switch notes,
+// or the user may have typed something else that native undo should handle.
+export function undoAutoCorrection(
+  last: CorrectionUndo,
+  noteId: string,
+  text: string,
+  now: number
+): { newText: string; newCursor: number } | null {
+  if (last.noteId !== noteId || last.correctedText !== text || now - last.time >= 5000) {
+    return null;
+  }
+  return {
+    newText: text.slice(0, last.start) + last.from + text.slice(last.start + last.to.length),
+    newCursor: last.start + last.from.length
+  };
+}
+
 function escapeRegex(s: string): string {
   return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }

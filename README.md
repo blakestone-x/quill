@@ -46,6 +46,7 @@ Checks:
 
 ```bash
 npm run typecheck   # tsc --noEmit
+node --test tests/storage.test.mjs  # save/reopen notes in memory
 npm run build       # bundle main, preload, and renderer
 ```
 

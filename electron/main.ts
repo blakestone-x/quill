@@ -10,6 +10,7 @@ import {
   writeFileSync
 } from 'fs';
 import { join, dirname } from 'path';
+import { buildMarkdown } from '../src/lib/frontmatter';
 
 const isDev = !app.isPackaged;
 let mainWindow: BrowserWindow | null = null;
@@ -135,24 +136,6 @@ function iso(v: unknown): string {
   if (typeof v === 'number') return new Date(v).toISOString();
   if (typeof v === 'string') return v;
   return new Date().toISOString();
-}
-
-function buildMarkdown(front: Record<string, unknown>, body: string): string {
-  const lines = ['---'];
-  for (const [k, v] of Object.entries(front)) {
-    if (v === undefined || v === null) continue;
-    lines.push(`${k}: ${yamlValue(v)}`);
-  }
-  lines.push('---', '');
-  return lines.join('\n') + body;
-}
-
-function yamlValue(v: unknown): string {
-  if (typeof v === 'boolean' || typeof v === 'number') return String(v);
-  if (Array.isArray(v)) return `[${v.map((x) => yamlValue(x)).join(', ')}]`;
-  const s = String(v);
-  if (/[:#\[\]{}&*!|>%@`,]/.test(s) || s.includes('\n')) return JSON.stringify(s);
-  return s;
 }
 
 // Optional knowledge-base export. Off unless the user sets `knowledgeBasePath`

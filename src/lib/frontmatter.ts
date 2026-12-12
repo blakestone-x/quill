@@ -49,14 +49,20 @@ function parseValue(raw: string): unknown {
   if (v === 'false') return false;
   if (v === 'null') return null;
   if (/^-?\d+(\.\d+)?$/.test(v)) return Number(v);
-  if ((v.startsWith("'") && v.endsWith("'")) || (v.startsWith('"') && v.endsWith('"'))) {
+  if (v.startsWith("'") && v.endsWith("'")) return v.slice(1, -1).replaceAll("''", "'");
+  if (v.startsWith('"') && v.endsWith('"')) {
     try {
-      return JSON.parse(v.replaceAll("'", '"'));
+      return JSON.parse(v);
     } catch {
       return v.slice(1, -1);
     }
   }
   if (v.startsWith('[') && v.endsWith(']')) {
+    try {
+      return JSON.parse(v);
+    } catch {
+      // Older notes may use unquoted tags, e.g. [work, home].
+    }
     const inner = v.slice(1, -1).trim();
     if (!inner) return [];
     return inner.split(',').map((s) => parseValue(s.trim()));
@@ -65,9 +71,8 @@ function parseValue(raw: string): unknown {
 }
 
 function yamlValue(v: unknown): string {
-  if (typeof v === 'boolean' || typeof v === 'number') return String(v);
-  if (Array.isArray(v)) return `[${v.map((x) => yamlValue(x)).join(', ')}]`;
-  const s = String(v);
-  if (/[:#\[\]{}&*!|>%@`,]/.test(s) || s.includes('\n')) return JSON.stringify(s);
-  return s;
+  // JSON strings and arrays are valid YAML flow values. Quoting strings prevents
+  // titles like 007 or null from changing type and keeps commas inside tags.
+  if (Array.isArray(v) || typeof v === 'boolean' || typeof v === 'number') return JSON.stringify(v);
+  return JSON.stringify(String(v));
 }

@@ -20,6 +20,7 @@ interface Props {
   hRatio: number;
   onSetVRatio: (r: number) => void;
   onSetHRatio: (r: number) => void;
+  onActivatePane: (paneId: string) => void;
   onSelectNote: (paneId: string, noteId: string) => void;
   onUpdateNote: (id: string, updates: Partial<Note>) => void;
   onCreateNote: (paneId: string) => void;
@@ -190,7 +191,11 @@ function PaneCell({ pane, paneIdx, props }: PaneCellProps) {
   ) : undefined;
 
   return (
-    <div className="flex flex-col h-full min-h-0 min-w-0">
+    <div
+      className="flex flex-col h-full min-h-0 min-w-0"
+      onFocusCapture={() => props.onActivatePane(pane.id)}
+      onPointerDownCapture={() => props.onActivatePane(pane.id)}
+    >
       <TabBar
         paneId={pane.id}
         tabs={paneNotes}

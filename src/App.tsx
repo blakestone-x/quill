@@ -31,7 +31,7 @@ Quick tour:
   · Agent panel (Ctrl+K): paste your own Anthropic API key, then ask about the active note.
 
 Shortcuts:
-  Ctrl+N new note   Ctrl+W close   Ctrl+\\ vsplit   Ctrl+- hsplit   Ctrl+G grid
+  Ctrl+N new note   Ctrl+W close duplicate tab   Ctrl+\\ vsplit   Ctrl+- hsplit   Ctrl+G grid
   Ctrl+F search     Ctrl+K agent   Ctrl+P pin       Ctrl+Shift+Q summon
 
 Delete this note to start fresh.`;
@@ -63,6 +63,7 @@ export default function App() {
   const [toast, setToast] = useState<string | null>(null);
 
   const loadedRef = useRef(false);
+  const shortcutPaneId = useRef<string | null>(null);
   const layoutRef = useRef(layout);
   const notesRef = useRef(notes);
   const agentHistoryRef = useRef(agentHistory);
@@ -235,7 +236,7 @@ export default function App() {
         const targetId = paneId ?? prev[0].id;
         return prev.map((p) =>
           p.id === targetId
-            ? { ...p, noteIds: [...p.noteIds, note.id], activeNoteId: note.id }
+            ? { ...p, noteIds: [...p.noteIds, note.id], activeNoteId: note.id, mode: 'edit' }
             : p
         );
       });
@@ -350,9 +351,13 @@ export default function App() {
   }, []);
 
   const deleteFromPane = useCallback(
-    (paneId: string, noteId: string) => {
+    (paneId: string, noteId: string, options?: { keepLastTab: boolean }) => {
       const others = panes.filter((p) => p.id !== paneId);
       const existsElsewhere = others.some((p) => p.noteIds.includes(noteId));
+      if (options?.keepLastTab && !existsElsewhere) {
+        flashToast('Last tab kept open. To delete this note, use the × on its tab.');
+        return;
+      }
       setPanes((prev) =>
         prev.map((p) => {
           if (p.id !== paneId) return p;
@@ -366,7 +371,7 @@ export default function App() {
       );
       if (!existsElsewhere) deleteNoteGlobal(noteId);
     },
-    [panes, deleteNoteGlobal]
+    [panes, deleteNoteGlobal, flashToast]
   );
 
   const selectNoteInPane = useCallback((paneId: string, noteId: string) => {
@@ -579,10 +584,10 @@ export default function App() {
 
   const toggleAgent = useCallback(() => setAgentOpen((o) => !o), []);
 
-  const closeActiveNote = useCallback(() => {
-    const first = panes[0];
-    if (first?.activeNoteId) deleteFromPane(first.id, first.activeNoteId);
-  }, [panes, deleteFromPane]);
+  const shortcutPane = useCallback(() => {
+    if (panes.length === 1) return panes[0];
+    return panes.find((pane) => pane.id === shortcutPaneId.current);
+  }, [panes]);
 
   const jumpToHit = useCallback((noteId: string, position: number) => {
     setPanes((prev) => {
@@ -669,12 +674,16 @@ export default function App() {
       switch (e.key) {
         case 'n':
           e.preventDefault();
-          createNote();
+          createNote(shortcutPane()?.id);
           break;
-        case 'w':
+        case 'w': {
           e.preventDefault();
-          closeActiveNote();
+          const pane = shortcutPane();
+          if (!searchOpen && pane?.activeNoteId) {
+            deleteFromPane(pane.id, pane.activeNoteId, { keepLastTab: true });
+          }
           break;
+        }
         case 'p':
           e.preventDefault();
           togglePin();
@@ -703,7 +712,7 @@ export default function App() {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [createNote, closeActiveNote, togglePin, toggleAgent, toggleLayout]);
+  }, [createNote, shortcutPane, deleteFromPane, searchOpen, togglePin, toggleAgent, toggleLayout]);
 
   const activeNote = notes.find((n) => n.id === panes[0]?.activeNoteId) ?? notes[0] ?? null;
   const activeMessages = activeNote ? agentHistory[activeNote.id] ?? [] : [];
@@ -753,6 +762,7 @@ export default function App() {
             hRatio={hRatio}
             onSetVRatio={setVRatio}
             onSetHRatio={setHRatio}
+            onActivatePane={(id) => { shortcutPaneId.current = id; }}
             onSelectNote={selectNoteInPane}
             onUpdateNote={updateNote}
             onCreateNote={createNote}

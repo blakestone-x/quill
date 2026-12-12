@@ -23,8 +23,8 @@ A sharper notepad for Windows. Quill is a small Electron app for working on seve
 
 | Shortcut | Action |
 |----------|--------|
-| `Ctrl+N` | New note |
-| `Ctrl+W` | Close active note |
+| `Ctrl+N` | New note in the focused pane |
+| `Ctrl+W` | Close the focused tab only if the same note is open in another pane. To delete a note, click × on its last tab. |
 | `Ctrl+\` | Toggle vertical split |
 | `Ctrl+-` | Toggle horizontal split |
 | `Ctrl+G` | Toggle 2x2 grid |

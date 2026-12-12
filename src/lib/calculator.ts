@@ -1,8 +1,9 @@
 import { evaluate } from 'mathjs';
 
-// Expression can contain digits, decimal, tabs/spaces, parens, and operators.
-// No newlines — expression must be on a single line.
-const EXPR_TAIL = /([\d.\t ()+\-*/^%]+)$/;
+// Keep e/E in the candidate so the exponent can't silently
+// become a separate calculation (e.g. evaluating only "-7*2" in "1e-7*2").
+const EXPR_TAIL = /([\d.eE\t ()+\-*/^%]+)$/;
+const NUMBER = /(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?/g;
 
 export interface ExpressionMatch {
   expr: string;
@@ -14,15 +15,16 @@ export function findExpressionBeforeCursor(text: string, cursor: number): Expres
   const match = before.match(EXPR_TAIL);
   if (!match) return null;
 
-  const raw = match[1];
+  // Don't absorb the final letters of prose like "Price 2+3".
+  const raw = match.index && /[a-z]/i.test(before[match.index - 1])
+    ? match[1].replace(/^[eE]+/, '')
+    : match[1];
   const trimmed = raw.trim();
-  if (!trimmed) return null;
-
-  if (!/\d/.test(trimmed)) return null;
-  if (!/[+\-*/^%]/.test(trimmed)) return null;
-
-  // Reject a bare number (including unary-minus number).
-  if (/^-?\d+(\.\d+)?$/.test(trimmed)) return null;
+  const shape = trimmed.replace(NUMBER, '#');
+  // Only complete numbers may contain a decimal point or exponent.
+  // A sign inside one is not a binary operator.
+  if (/[eE.]|##/.test(shape) || !shape.includes('#')) return null;
+  if (!/[+\-*/^%]/.test(shape) || /^[+-]?#$/.test(shape)) return null;
 
   const leadingWhitespace = raw.length - raw.trimStart().length;
   return { expr: trimmed, leadingWhitespace };
@@ -59,6 +61,8 @@ function coerceNumeric(value: unknown): number | bigint | null {
 
 function formatNumber(n: number): string {
   if (Number.isInteger(n)) return String(n);
+  // In the scientific-notation range round significant digits, not decimal places.
+  if (Math.abs(n) < 1e-6) return String(Number(n.toPrecision(10)));
   const rounded = Math.round(n * 1e10) / 1e10;
   return String(rounded);
 }

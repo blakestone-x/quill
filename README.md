@@ -10,7 +10,7 @@ A sharper notepad for Windows. Quill is a small Electron app for working on seve
 - **Tabs per pane.** Each pane keeps its own tabs and active note. Right-click a tab for colors and pinning; pinned tabs stick left.
 - **Always-on-top pin.** Hover Quill over any app. The pin rotates and glows amber when active.
 - **Global summon.** `Ctrl+Shift+Q` shows or hides the window from anywhere in Windows.
-- **Inline calculator.** Type `150+200+50=` and it resolves in place to `150+200+50= 400`. Backed by mathjs: parentheses, `%`, `^`, decimals.
+- **Inline calculator.** Type `150+200+50=` and it resolves in place to `150+200+50= 400`. Backed by mathjs: parentheses, `%`, `^`, decimals and scientific notation. Continue from a result like `1e-7` by typing `*2=` to get `2e-7`.
 - **Autocorrect.** Local and dictionary-based, fires on word boundaries. It skips capitalized words, codes, and any word you've spelled the same way elsewhere in the note. `Ctrl+Z` within 5 seconds undoes just the correction if you haven’t edited the text or switched notes since.
 - **Markdown preview.** Toggle any pane between edit and rendered view. Output is sanitized with DOMPurify before rendering.
 - **Search.** `Ctrl+F` searches all notes and agent conversations together and jumps to the match.

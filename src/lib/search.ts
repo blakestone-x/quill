@@ -20,12 +20,14 @@ export function searchEverything(
 ): SearchHit[] {
   const q = query.trim();
   if (!q) return [];
-  const needle = q.toLowerCase();
+  // Match the original string: lowercasing can expand characters like İ
+  // and shift every subsequent editor offset. Search terms are literal.
+  const needle = new RegExp(q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'giu');
   const hits: SearchHit[] = [];
 
   for (const note of notes) {
     const title = note.title || 'Untitled';
-    const titleIdx = title.toLowerCase().indexOf(needle);
+    const titleIdx = title.search(needle);
     if (titleIdx !== -1) {
       hits.push({
         noteId: note.id,
@@ -37,14 +39,14 @@ export function searchEverything(
         field: 'title'
       });
     }
-    pushHitsInText(hits, note.id, title, note.content, needle, q.length, 'content');
+    pushHitsInText(hits, note.id, title, note.content, needle, 'content');
     if (hits.length >= maxResults) return hits.slice(0, maxResults);
   }
 
   for (const note of notes) {
     const msgs = agentLogs[note.id] ?? [];
     msgs.forEach((m, i) => {
-      pushHitsInText(hits, note.id, note.title || 'Untitled', m.content, needle, q.length, 'agent', i);
+      pushHitsInText(hits, note.id, note.title || 'Untitled', m.content, needle, 'agent', i);
       if (hits.length >= maxResults) return;
     });
     if (hits.length >= maxResults) return hits.slice(0, maxResults);
@@ -58,17 +60,14 @@ function pushHitsInText(
   noteId: string,
   noteTitle: string,
   text: string,
-  needle: string,
-  needleLen: number,
+  needle: RegExp,
   field: 'content' | 'agent',
   agentIndex?: number
 ): void {
-  const body = text.toLowerCase();
-  let from = 0;
   let count = 0;
-  while (count < 5) {
-    const idx = body.indexOf(needle, from);
-    if (idx === -1) break;
+  for (const match of text.matchAll(needle)) {
+    const idx = match.index;
+    const needleLen = match[0].length;
     const sniff = extractSnippet(text, idx, needleLen);
     hits.push({
       noteId,
@@ -80,8 +79,7 @@ function pushHitsInText(
       field,
       agentIndex
     });
-    from = idx + needleLen;
-    count++;
+    if (++count === 5) break;
   }
 }
 
@@ -91,7 +89,8 @@ function extractSnippet(content: string, matchIdx: number, matchLen: number) {
   const end = Math.min(content.length, matchIdx + matchLen + window);
   const prefix = start > 0 ? '…' : '';
   const suffix = end < content.length ? '…' : '';
-  const slice = content.slice(start, end).replace(/\s+/g, ' ');
+  // The result row collapses whitespace visually; keep source offsets intact.
+  const slice = content.slice(start, end);
   const matchStart = prefix.length + (matchIdx - start);
   return { text: prefix + slice + suffix, matchStart };
 }

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { FileText, MessageSquare, Search, X } from 'lucide-react';
 import type { Note } from '../types';
 import type { ChatMessage } from '../lib/agent';
@@ -14,7 +14,7 @@ interface Props {
 export default function SearchOverlay({ notes, agentLogs, onPick, onClose }: Props) {
   const [query, setQuery] = useState('');
   const [selected, setSelected] = useState(0);
-  const inputRef = useRef<HTMLInputElement>(null);
+  const dialogRef = useRef<HTMLDialogElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
 
   const hits = useMemo(
@@ -22,22 +22,34 @@ export default function SearchOverlay({ notes, agentLogs, onPick, onClose }: Pro
     [notes, agentLogs, query]
   );
 
-  useEffect(() => {
-    inputRef.current?.focus();
+  // Let Chromium contain Tab focus and return to the editor on dismissal.
+  useLayoutEffect(() => {
+    const dialog = dialogRef.current!;
+    const previous = document.activeElement;
+    // Chromium can reset the selection when closing a modal.
+    const editor = previous instanceof HTMLTextAreaElement || previous instanceof HTMLInputElement
+      ? previous
+      : null;
+    const start = editor?.selectionStart;
+    const end = editor?.selectionEnd;
+    const direction = editor?.selectionDirection;
+    dialog.showModal();
+    return () => {
+      dialog.close();
+      if (editor && document.activeElement === editor && start != null && end != null) {
+        editor.setSelectionRange(start, end, direction ?? undefined);
+      }
+    };
   }, []);
-  useEffect(() => {
-    setSelected(0);
-  }, [query]);
-  useEffect(() => {
-    const item = listRef.current?.children[selected] as HTMLElement | undefined;
-    item?.scrollIntoView({ block: 'nearest' });
-  }, [selected]);
+
+  useLayoutEffect(() => {
+    // Section headings are not search results.
+    listRef.current?.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: 'nearest' });
+  }, [selected, hits]);
 
   const onKeyDown = (e: React.KeyboardEvent) => {
-    if (e.key === 'Escape') {
-      e.preventDefault();
-      onClose();
-    } else if (e.key === 'ArrowDown') {
+    if (e.nativeEvent.isComposing) return;
+    if (e.key === 'ArrowDown') {
       e.preventDefault();
       setSelected((s) => Math.min(s + 1, Math.max(0, hits.length - 1)));
     } else if (e.key === 'ArrowUp') {
@@ -56,9 +68,18 @@ export default function SearchOverlay({ notes, agentLogs, onPick, onClose }: Pro
   const agentHits = hits.filter((h) => h.field === 'agent');
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-start justify-center pt-16 bg-black/40 no-drag"
-      onMouseDown={onClose}
+    <dialog
+      ref={dialogRef}
+      aria-label="Search"
+      className="fixed inset-0 m-0 w-full h-full max-w-none max-h-none p-0 border-0 flex items-start justify-center pt-16 bg-transparent backdrop:bg-black/40 no-drag"
+      onCancel={(e) => {
+        e.preventDefault();
+        onClose();
+      }}
+      onMouseDown={(e) => {
+        e.preventDefault();
+        onClose();
+      }}
     >
       <div
         className="w-[620px] max-w-[92vw] bg-ink-800 border border-ink-600 rounded-md shadow-2xl overflow-hidden"
@@ -67,21 +88,30 @@ export default function SearchOverlay({ notes, agentLogs, onPick, onClose }: Pro
         <div className="flex items-center gap-2 px-3 py-2 border-b border-ink-700">
           <Search size={14} className="text-paper-200/60" />
           <input
-            ref={inputRef}
+            role="combobox"
+            aria-label="Search notes and agent history"
+            aria-autocomplete="list"
+            aria-controls="search-results"
+            aria-expanded={hits.length > 0}
+            aria-activedescendant={hits[selected] ? `search-hit-${selected}` : undefined}
             type="text"
             value={query}
-            onChange={(e) => setQuery(e.target.value)}
+            onChange={(e) => {
+              setQuery(e.target.value);
+              setSelected(0);
+            }}
             onKeyDown={onKeyDown}
             placeholder="Search notes + agent history…"
             className="flex-1 bg-transparent text-paper-50 outline-none text-sm placeholder:text-paper-200/40"
           />
-          <span className="text-[10px] font-mono text-paper-200/50">
+          <span role="status" className="text-[10px] font-mono text-paper-200/50">
             {query
               ? `${hits.length} hit${hits.length === 1 ? '' : 's'}${agentHits.length ? ` · ${agentHits.length} agent` : ''}`
               : 'esc to close'}
           </span>
           <button
             type="button"
+            aria-label="Close search"
             onClick={onClose}
             className="text-paper-200/60 hover:text-paper-50 transition-colors"
           >
@@ -89,12 +119,19 @@ export default function SearchOverlay({ notes, agentLogs, onPick, onClose }: Pro
           </button>
         </div>
 
-        <div ref={listRef} className="max-h-[60vh] overflow-y-auto" onKeyDown={onKeyDown}>
-          {query && hits.length === 0 && (
-            <div className="px-4 py-6 text-center text-xs text-paper-200/50 font-mono">
-              no matches
-            </div>
-          )}
+        {query && hits.length === 0 && (
+          <div className="px-4 py-6 text-center text-xs text-paper-200/50 font-mono">
+            no matches
+          </div>
+        )}
+        <div
+          ref={listRef}
+          id="search-results"
+          role="listbox"
+          aria-label="Search results"
+          hidden={!hits.length}
+          className="max-h-[60vh] overflow-y-auto"
+        >
           {noteHits.length > 0 && (
             <GroupHeader label="NOTES" />
           )}
@@ -104,6 +141,7 @@ export default function SearchOverlay({ notes, agentLogs, onPick, onClose }: Pro
             .map(({ hit, origIdx }) => (
               <HitRow
                 key={`${hit.noteId}-${hit.position}-${hit.field}-${hit.agentIndex ?? ''}`}
+                index={origIdx}
                 hit={hit}
                 active={origIdx === selected}
                 onHover={() => setSelected(origIdx)}
@@ -120,6 +158,7 @@ export default function SearchOverlay({ notes, agentLogs, onPick, onClose }: Pro
             .map(({ hit, origIdx }) => (
               <HitRow
                 key={`${hit.noteId}-${hit.position}-${hit.field}-${hit.agentIndex ?? ''}`}
+                index={origIdx}
                 hit={hit}
                 active={origIdx === selected}
                 onHover={() => setSelected(origIdx)}
@@ -131,7 +170,7 @@ export default function SearchOverlay({ notes, agentLogs, onPick, onClose }: Pro
             ))}
         </div>
       </div>
-    </div>
+    </dialog>
   );
 }
 
@@ -144,11 +183,13 @@ function GroupHeader({ label }: { label: string }) {
 }
 
 function HitRow({
+  index,
   hit,
   active,
   onHover,
   onClick
 }: {
+  index: number;
   hit: SearchHit;
   active: boolean;
   onHover: () => void;
@@ -159,7 +200,11 @@ function HitRow({
     <button
       type="button"
       onClick={onClick}
-      onMouseEnter={onHover}
+      id={`search-hit-${index}`}
+      role="option"
+      aria-selected={active}
+      tabIndex={-1}
+      onMouseMove={onHover}
       className={
         'w-full text-left px-3 py-2 border-b border-ink-700/50 transition-colors block ' +
         (active ? 'bg-ink-700' : 'hover:bg-ink-700/50')

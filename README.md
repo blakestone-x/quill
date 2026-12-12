@@ -28,7 +28,7 @@ A sharper notepad for Windows. Quill is a small Electron app for working on seve
 | `Ctrl+\` | Toggle vertical split |
 | `Ctrl+-` | Toggle horizontal split |
 | `Ctrl+G` | Toggle 2x2 grid |
-| `Ctrl+F` / `Ctrl+Shift+F` | Search notes and agent history |
+| `Ctrl+F` / `Ctrl+Shift+F` | Search notes and agent history. Use ↑/↓ to navigate, Enter to open a result, or Esc to return to your selection. |
 | `Ctrl+K` | Toggle agent panel |
 | `Ctrl+P` | Toggle pin (always-on-top) |
 | `Ctrl+Shift+Q` | Summon or hide Quill (global) |

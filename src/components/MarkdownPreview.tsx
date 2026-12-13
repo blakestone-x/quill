@@ -18,7 +18,12 @@ export default function MarkdownPreview({ content }: Props) {
   };
 
   return (
-    <div className="flex-1 min-h-0 overflow-y-auto bg-ink-900 no-drag">
+    <div
+      role="region"
+      aria-label="Markdown preview"
+      tabIndex={0}
+      className="absolute inset-0 overflow-y-auto bg-ink-900 no-drag"
+    >
       {content.trim() ? (
         <div
           onClick={handleClick}

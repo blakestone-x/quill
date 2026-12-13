@@ -15,6 +15,7 @@ import type {
   SplitMode
 } from './types';
 import type { ChatMessage } from './lib/agent';
+import { Autosave } from './lib/autosave';
 import * as storage from './lib/storage';
 import { pushNoteAsSessionLog, pushNoteAsTemplate, pushNoteLive, unlinkLive } from './lib/knowledge-base';
 
@@ -67,8 +68,8 @@ export default function App() {
   const layoutRef = useRef(layout);
   const notesRef = useRef(notes);
   const agentHistoryRef = useRef(agentHistory);
-  const writeQueueRef = useRef<Map<string, NodeJS.Timeout>>(new Map());
-  const agentLogWriteQueueRef = useRef<Map<string, NodeJS.Timeout>>(new Map());
+  const [autosave] = useState(() => new Autosave());
+  const closing = useRef(false);
   const liveSyncQueueRef = useRef<Map<string, NodeJS.Timeout>>(new Map());
 
   useEffect(() => {
@@ -166,38 +167,44 @@ export default function App() {
     setTimeout(() => setToast(null), 3500);
   }, []);
 
+  const finish = useCallback(async (action: () => Promise<unknown>) => {
+    if (closing.current) return;
+    closing.current = true;
+    try {
+      await autosave.flush();
+      await action();
+    } catch (error) {
+      flashToast(`Could not close. Check your files and retry: ${String(error)}`);
+    } finally {
+      closing.current = false;
+    }
+  }, [autosave, flashToast]);
+
+  useEffect(() => {
+    const beforeUnload = (event: BeforeUnloadEvent) => {
+      if (!autosave.dirty) return;
+      event.preventDefault();
+      event.returnValue = false;
+      void finish(() => window.quill.close());
+    };
+    window.addEventListener('beforeunload', beforeUnload);
+    return () => window.removeEventListener('beforeunload', beforeUnload);
+  }, [autosave, finish]);
+
   const queueWriteNote = useCallback(
     (note: Note) => {
-      const queue = writeQueueRef.current;
-      const existing = queue.get(note.id);
-      if (existing) clearTimeout(existing);
-      const timer = setTimeout(() => {
-        storage.writeNote(note).catch((e) => {
-          console.error('writeNote failed', e);
-          flashToast(`Autosave failed: ${e instanceof Error ? e.message : String(e)}`);
-        });
-        queue.delete(note.id);
-      }, 300);
-      queue.set(note.id, timer);
+      autosave.queue(note.id, 300, () => storage.writeNote(note),
+        (error) => flashToast(`Autosave failed: ${String(error)}`));
     },
-    [flashToast]
+    [autosave, flashToast]
   );
 
   const queueWriteAgentLog = useCallback(
     (noteId: string, noteTitle: string, messages: ChatMessage[]) => {
-      const queue = agentLogWriteQueueRef.current;
-      const existing = queue.get(noteId);
-      if (existing) clearTimeout(existing);
-      const timer = setTimeout(() => {
-        storage.writeAgentLog(noteId, noteTitle, messages).catch((e) => {
-          console.error('writeAgentLog failed', e);
-          flashToast(`Agent log save failed: ${e instanceof Error ? e.message : String(e)}`);
-        });
-        queue.delete(noteId);
-      }, 400);
-      queue.set(noteId, timer);
+      autosave.queue(`log:${noteId}`, 400, () => storage.writeAgentLog(noteId, noteTitle, messages),
+        (error) => flashToast(`Agent log save failed: ${String(error)}`));
     },
-    [flashToast]
+    [autosave, flashToast]
   );
 
   const queueLiveSync = useCallback((noteId: string) => {
@@ -330,7 +337,7 @@ export default function App() {
             updatedAt: Date.now(),
             kind: 'note'
           };
-          storage.writeNote(replacement).catch(() => undefined);
+          queueWriteNote(replacement);
           updated = updated.map((p, i) =>
             i === 0 ? { ...p, noteIds: [replacement.id], activeNoteId: replacement.id } : p
           );
@@ -341,14 +348,19 @@ export default function App() {
       });
       return next;
     });
-    storage.deleteNote(noteId).catch(() => undefined);
+    // Don't let a late write recreate either file after deletion.
+    const pending = Promise.allSettled([autosave.cancel(noteId), autosave.cancel(`log:${noteId}`)]);
+    autosave.queue(`delete:${noteId}`, 0, async () => {
+      await pending;
+      await storage.deleteNote(noteId);
+    }, (error) => flashToast(`Delete failed: ${String(error)}`));
     unlinkLive(noteId).catch(() => undefined);
     setAgentHistory((prev) => {
       if (!prev[noteId]) return prev;
       const { [noteId]: _, ...rest } = prev;
       return rest;
     });
-  }, []);
+  }, [autosave, queueWriteNote, flashToast]);
 
   const deleteFromPane = useCallback(
     (paneId: string, noteId: string, options?: { keepLastTab: boolean }) => {
@@ -737,7 +749,7 @@ export default function App() {
 
   return (
     <div className="flex flex-col h-screen w-screen bg-ink-900 text-paper-100 overflow-hidden">
-      <UpdateBanner />
+      <UpdateBanner onRestart={() => void finish(() => window.quill.restartToUpdate())} />
       <TitleBar
         pinned={pinned}
         onTogglePin={togglePin}

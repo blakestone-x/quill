@@ -54,7 +54,9 @@ export async function writeNote(note: Note): Promise<void> {
   if (note.pinned) meta.pinned = true;
   if (note.tags && note.tags.length > 0) meta.tags = note.tags;
   if (note.knowledgeBaseSync && note.knowledgeBaseSync !== 'off') meta.kb_sync = note.knowledgeBaseSync;
-  await window.quill.writeNote(note.id, buildMarkdown(meta, note.content));
+  if (!await window.quill.writeNote(note.id, buildMarkdown(meta, note.content))) {
+    throw new Error('Note write rejected');
+  }
 }
 
 export async function deleteNote(id: string): Promise<void> {
@@ -81,7 +83,9 @@ export async function writeAgentLog(
     updated: new Date().toISOString()
   };
   const body = serializeAgentLog(messages);
-  await window.quill.writeAgentLog(noteId, buildMarkdown(meta, body));
+  if (!await window.quill.writeAgentLog(noteId, buildMarkdown(meta, body))) {
+    throw new Error('Agent log write rejected');
+  }
 }
 
 const MSG_HEADING = /^## (.+?) — (user|agent)(?:\s*\(([^)]+)\))?$/;

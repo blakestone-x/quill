@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { RefreshCw, X } from 'lucide-react';
 import type { UpdaterStatus } from '../../electron/preload';
 
-export default function UpdateBanner() {
+export default function UpdateBanner({ onRestart }: { onRestart: () => void }) {
   const [status, setStatus] = useState<UpdaterStatus | null>(null);
   const [dismissed, setDismissed] = useState(false);
 
@@ -37,7 +37,7 @@ export default function UpdateBanner() {
         {ready && (
           <button
             type="button"
-            onClick={() => window.quill.restartToUpdate()}
+            onClick={onRestart}
             className="px-2 py-0.5 bg-ink-950 text-amber-400 rounded hover:bg-ink-800 transition-colors"
           >
             Restart

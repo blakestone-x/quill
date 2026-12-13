@@ -80,13 +80,18 @@ export function autoCorrectBeforeBoundary(
 
   // Conservative gates — protect names, codes, abbreviations.
   if (word !== word.toLowerCase()) return null;
-  if (/[0-9]/.test(word)) return null;
+  // Only explicit dictionary entries are corrections (not e.g. constructor).
+  if (!Object.hasOwn(TYPOS, word)) return null;
 
   const correction = TYPOS[word];
   if (!correction || correction === word) return null;
 
-  // Override: if the user has the same word elsewhere in the doc, respect it.
+  // The ASCII scan stops at a digit, underscore or non-ASCII letter. Do
+  // not correct just the trailing fragment of a code or a longer word.
   const before = text.slice(0, start);
+  if (/[\p{L}\p{M}\p{N}_]$/u.test(before)) return null;
+
+  // Override: if the user has the same word elsewhere in the doc, respect it.
   const after = text.slice(end);
   const wordRegex = new RegExp(`\\b${escapeRegex(word)}\\b`, 'i');
   if (wordRegex.test(before) || wordRegex.test(after)) return null;

@@ -24,3 +24,16 @@ test('undo never applies a correction to another note or a newer edit', () => {
   assert.equal(undoAutoCorrection(last, 'beta', "we don't!", 1100), null);
   assert.equal(undoAutoCorrection(last, 'alpha', "we don't! More", 1100), null);
 });
+
+test('only dictionary entries can trigger a correction', () => {
+  const text = 'class constructor';
+  assert.equal(autoCorrectBeforeBoundary(text, text.length), null);
+  assert.equal(autoCorrectBeforeBoundary('we dont', 7)?.newText, "we don't");
+});
+
+test('do not rewrite the ends of identifiers or non-English words', () => {
+  for (const text of ['sensor_dont', 'zone2teh', 'préteh', 'e\u0301teh', '数dont', '𐐀teh']) {
+    assert.equal(autoCorrectBeforeBoundary(text, text.length), null, text);
+  }
+  assert.equal(autoCorrectBeforeBoundary('say: teh', 8)?.newText, 'say: the');
+});

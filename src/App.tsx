@@ -57,6 +57,7 @@ export default function App() {
   const [agentWidth, setAgentWidth] = useState(340);
   const [loaded, setLoaded] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
+  const nextScrollToken = useRef(0);
   const [scrollSignals, setScrollSignals] = useState<Record<string, ScrollSignal>>({});
   const [titleFocusSignals, setTitleFocusSignals] = useState<Record<string, number>>({});
   const [agentHistory, setAgentHistory] = useState<Record<string, ChatMessage[]>>({});
@@ -621,10 +622,9 @@ export default function App() {
       }
       return next;
     });
-    setScrollSignals((prev) => ({
-      ...prev,
-      [noteId]: { position, token: (prev[noteId]?.token ?? 0) + 1 }
-    }));
+    // One editor serves multiple tabs. Per-note counters can repeat the last
+    // token in that editor, and old requests shouldn't replay on a tab switch.
+    setScrollSignals({ [noteId]: { position, token: ++nextScrollToken.current } });
   }, []);
 
   const updateAgentMessages = useCallback(

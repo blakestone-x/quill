@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Eye, Pencil, Pin, Plus } from 'lucide-react';
 import clsx from 'clsx';
 import type { DragPayload, Note, PaneMode } from '../types';
@@ -53,6 +53,14 @@ export default function TabBar({
     const rest = tabs.filter((t) => !t.pinned);
     return [...pinned, ...rest];
   }, [tabs]);
+
+  const activeTab = useRef<HTMLButtonElement>(null);
+  const activeIndex = sortedTabs.findIndex((note) => note.id === activeNoteId);
+  // Reveal programmatic selections and changes to the active tab's size or
+  // position, without stealing editor focus or snapping back on body edits.
+  useLayoutEffect(() => {
+    activeTab.current?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  }, [activeNoteId, activeIndex, sortedTabs[activeIndex]?.title, sortedTabs[activeIndex]?.pinned]);
 
   const handleDragStart = (e: React.DragEvent, noteId: string) => {
     const payload: DragPayload = { noteId, fromPaneId: paneId };
@@ -131,6 +139,8 @@ export default function TabBar({
             {showBefore && <div className="absolute left-0 top-1 bottom-1 w-[2px] bg-amber-400" />}
             <button
               type="button"
+              ref={active ? activeTab : undefined}
+              aria-current={active ? 'page' : undefined}
               draggable
               onDragStart={(e) => handleDragStart(e, note.id)}
               onDragEnd={handleDragEnd}

@@ -65,7 +65,27 @@ async function exercise() {
     if (document.activeElement !== editor) throw new Error('Missing editor focus');
     positions.push(editor.selectionStart);
   }
-  return positions;
+  // One logical line spanning many screens. Offsets alone do not guarantee
+  // that the matching text is actually in the visible part of the textarea.
+  const editor = get('textarea');
+  const padding = 'a wrapped paragraph with several words per row '.repeat(200);
+  const body = `startHit ${padding}centerHit ${padding}endHit`;
+  type(editor, body);
+  editor.scrollTop = 0;
+  const scroll = [];
+  for (const query of ['endHit', 'centerHit', 'startHit']) {
+    get('[title^="Search all notes"]').click();
+    await waitFor(() => get('[role=combobox]'));
+    type(get('[role=combobox]'), query);
+    await waitFor(() => get('[role=option]'));
+    get('[role=option]').click();
+    await waitFor(() => !get('dialog') && editor.selectionStart === body.indexOf(query));
+    if (editor.value !== body || document.activeElement !== editor) {
+      throw new Error('Search changed the note or lost editor focus');
+    }
+    scroll.push(editor.scrollTop);
+  }
+  return { positions, scroll, max: editor.scrollHeight - editor.clientHeight, height: editor.clientHeight };
 }
 
 app.whenReady().then(async () => {
@@ -73,8 +93,13 @@ app.whenReady().then(async () => {
     (_, done) => done({ cancel: true }));
   const win = new BrowserWindow({ show: false, webPreferences: { offscreen: true } });
   await win.loadFile(resolve(__dirname, '../out/renderer/index.html'));
-  const positions = await win.webContents.executeJavaScript(`(${exercise})()`);
+  const { positions, scroll, max, height } = await win.webContents.executeJavaScript(`(${exercise})()`);
   assert.deepEqual(positions, [7, 20, 7, 20, 20]);
   console.log('Cross-note and repeat search offsets:', positions);
+  console.log('Wrapped end, middle, start scroll:', scroll, 'of', max);
+  assert.ok(max > height * 2);
+  for (const [i, target] of [max, max / 2, 0].entries()) {
+    assert.ok(Math.abs(scroll[i] - target) < height / 3, 'Wrapped search result out of view');
+  }
   app.exit(0);
 }).catch(error => { console.error(error); app.exit(1); });

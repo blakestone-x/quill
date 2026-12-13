@@ -74,11 +74,23 @@ export default function Editor({
     ta.focus();
     ta.selectionStart = scrollSignal.position;
     ta.selectionEnd = scrollSignal.position;
-    const textBefore = note.content.slice(0, scrollSignal.position);
-    const approxLine = textBefore.split('\n').length;
-    const lineHeight = 21;
-    ta.scrollTop = Math.max(0, approxLine * lineHeight - ta.clientHeight / 2);
-  }, [scrollSignal, note.content]);
+    if (ta.scrollHeight <= ta.clientHeight) return;
+
+    // Count visual rows, not just newlines. Measure the prefix in an
+    // offscreen copy with the same font, pane width and scrollbar gutter.
+    const probe = ta.cloneNode(false) as HTMLTextAreaElement;
+    probe.style.cssText = 'visibility: hidden; height: 0; overflow-y: scroll';
+    probe.spellcheck = false;
+    probe.value = ta.value.slice(0, scrollSignal.position + 1);
+    ta.after(probe);
+    try {
+      const style = getComputedStyle(ta);
+      const rowCenter = probe.scrollHeight - parseFloat(style.paddingBottom) - parseFloat(style.lineHeight) / 2;
+      ta.scrollTop = rowCenter - ta.clientHeight / 2;
+    } finally {
+      probe.remove();
+    }
+  }, [scrollSignal]);
 
   const handleKeyDown = useCallback(
     (e: React.KeyboardEvent<HTMLTextAreaElement>) => {

@@ -65,7 +65,7 @@ export default function App() {
   const [toast, setToast] = useState<string | null>(null);
 
   const loadedRef = useRef(false);
-  const shortcutPaneId = useRef<string | null>(null);
+  const [focusedPaneId, setFocusedPaneId] = useState<string | null>(null);
   const layoutRef = useRef(layout);
   const notesRef = useRef(notes);
   const agentHistoryRef = useRef(agentHistory);
@@ -599,8 +599,8 @@ export default function App() {
 
   const shortcutPane = useCallback(() => {
     if (panes.length === 1) return panes[0];
-    return panes.find((pane) => pane.id === shortcutPaneId.current);
-  }, [panes]);
+    return panes.find((pane) => pane.id === focusedPaneId);
+  }, [panes, focusedPaneId]);
 
   const jumpToHit = useCallback((noteId: string, position: number) => {
     setPanes((prev) => {
@@ -727,17 +727,20 @@ export default function App() {
   }, [createNote, shortcutPane, deleteFromPane, searchOpen, togglePin, toggleAgent, toggleLayout]);
 
   const activeNote = notes.find((n) => n.id === panes[0]?.activeNoteId) ?? notes[0] ?? null;
-  const activeMessages = activeNote ? agentHistory[activeNote.id] ?? [] : [];
+  const agentPane = shortcutPane() ?? panes[0];
+  const agentNote = notes.find((n) => n.id === agentPane?.activeNoteId);
   const activeLiveSync = activeNote?.knowledgeBaseSync ?? 'off';
 
   const selectAnyNote = useCallback((noteId: string) => {
+    // Agent history results open in the first pane, even if another had focus.
+    setFocusedPaneId(panes[0]?.id ?? null);
     setPanes((prev) => {
       if (prev.length === 0) return prev;
       const first = prev[0];
       const noteIds = first.noteIds.includes(noteId) ? first.noteIds : [...first.noteIds, noteId];
       return prev.map((p, i) => (i === 0 ? { ...p, noteIds, activeNoteId: noteId } : p));
     });
-  }, []);
+  }, [panes]);
 
   if (!loaded) {
     return (
@@ -774,7 +777,7 @@ export default function App() {
             hRatio={hRatio}
             onSetVRatio={setVRatio}
             onSetHRatio={setHRatio}
-            onActivatePane={(id) => { shortcutPaneId.current = id; }}
+            onActivatePane={setFocusedPaneId}
             onSelectNote={selectNoteInPane}
             onUpdateNote={updateNote}
             onCreateNote={createNote}
@@ -791,15 +794,16 @@ export default function App() {
             knowledgeBaseAvailable={knowledgeBaseAvailable}
           />
         </div>
-        {agentOpen && activeNote && (
+        {agentOpen && agentNote && (
           <AgentPanel
             width={agentWidth}
             onResize={setAgentWidth}
-            context={activeNote.content}
-            contextTitle={activeNote.title}
-            messages={activeMessages}
-            onChangeMessages={(updater) => updateAgentMessages(activeNote.id, updater)}
-            onClearMessages={() => clearAgentMessages(activeNote.id)}
+            noteId={agentNote.id}
+            context={agentNote.content}
+            contextTitle={agentNote.title}
+            messages={agentHistory[agentNote.id] ?? []}
+            onChangeMessages={(updater) => updateAgentMessages(agentNote.id, updater)}
+            onClearMessages={() => clearAgentMessages(agentNote.id)}
             onClose={toggleAgent}
           />
         )}

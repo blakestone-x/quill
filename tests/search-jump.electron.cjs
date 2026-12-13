@@ -1,28 +1,6 @@
 // From the repo root: npm run build && node tests/search-jump.electron.cjs
-// Load the built renderer without preload so all notes stay in memory.
-const electron = require('electron');
-const { spawnSync } = require('node:child_process');
+const run = require('./renderer-smoke.cjs');
 const assert = require('node:assert/strict');
-const { resolve } = require('node:path');
-const { mkdtempSync, rmSync } = require('node:fs');
-const { tmpdir } = require('node:os');
-
-// The parent removes the temporary profile after Chromium releases its files.
-if (!process.versions.electron) {
-  const profile = mkdtempSync(resolve(tmpdir(), 'quill-search-'));
-  try {
-    const args = [`--user-data-dir=${profile}`, ...process.argv.slice(2), __filename];
-    const child = spawnSync(electron, args, { stdio: 'inherit', timeout: 30000 });
-    if (child.error) throw child.error;
-    process.exitCode = child.status ?? 1;
-  } finally {
-    rmSync(profile, { recursive: true, force: true, maxRetries: 2 });
-  }
-  return;
-}
-
-const { app, BrowserWindow, session } = electron;
-if (!app.commandLine.hasSwitch('user-data-dir')) throw new Error('Run this smoke test with Node');
 
 async function exercise() {
   const get = (selector) => document.querySelector(selector);
@@ -88,12 +66,7 @@ async function exercise() {
   return { positions, scroll, max: editor.scrollHeight - editor.clientHeight, height: editor.clientHeight };
 }
 
-app.whenReady().then(async () => {
-  session.defaultSession.webRequest.onBeforeRequest({ urls: ['http://*/*', 'https://*/*'] },
-    (_, done) => done({ cancel: true }));
-  const win = new BrowserWindow({ show: false, webPreferences: { offscreen: true } });
-  await win.loadFile(resolve(__dirname, '../out/renderer/index.html'));
-  const { positions, scroll, max, height } = await win.webContents.executeJavaScript(`(${exercise})()`);
+run(__filename, exercise, ({ positions, scroll, max, height }) => {
   assert.deepEqual(positions, [7, 20, 7, 20, 20]);
   console.log('Cross-note and repeat search offsets:', positions);
   console.log('Wrapped end, middle, start scroll:', scroll, 'of', max);
@@ -101,5 +74,4 @@ app.whenReady().then(async () => {
   for (const [i, target] of [max, max / 2, 0].entries()) {
     assert.ok(Math.abs(scroll[i] - target) < height / 3, 'Wrapped search result out of view');
   }
-  app.exit(0);
-}).catch(error => { console.error(error); app.exit(1); });
+});

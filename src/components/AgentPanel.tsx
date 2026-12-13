@@ -4,6 +4,7 @@ import clsx from 'clsx';
 import { buildSystemPrompt, streamChat, DEFAULT_MODEL, type ChatMessage } from '../lib/agent';
 
 interface Props {
+  noteId: string;
   context: string;
   contextTitle: string;
   messages: ChatMessage[];
@@ -15,6 +16,7 @@ interface Props {
 }
 
 export default function AgentPanel({
+  noteId,
   context,
   contextTitle,
   messages,
@@ -26,9 +28,20 @@ export default function AgentPanel({
 }: Props) {
   const [apiKey, setApiKey] = useState('');
   const [keyLoaded, setKeyLoaded] = useState(false);
-  const [input, setInput] = useState('');
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  // Drafts belong to notes, not the shared panel. Never persist or sync them.
+  const [drafts, setDrafts] = useState(() => new Map<string, string>());
+  const input = drafts.get(noteId) ?? '';
+  const setInput = (text: string) => {
+    setDrafts((prev) => {
+      const next = new Map(prev);
+      if (text) next.set(noteId, text);
+      else next.delete(noteId);
+      return next;
+    });
+  };
+  const [pendingNoteId, setPendingNoteId] = useState<string | null>(null);
+  const busy = pendingNoteId !== null;
+  const [error, setError] = useState<{ noteId: string; message: string } | null>(null);
   const draggingRef = useRef(false);
   const scrollRef = useRef<HTMLDivElement>(null);
   const abortRef = useRef<AbortController | null>(null);
@@ -72,7 +85,7 @@ export default function AgentPanel({
   const cancel = () => {
     abortRef.current?.abort();
     abortRef.current = null;
-    setBusy(false);
+    setPendingNoteId(null);
   };
 
   const send = async () => {
@@ -81,7 +94,7 @@ export default function AgentPanel({
     const userMsg: ChatMessage = { role: 'user', content: prompt, ts: Date.now() };
     onChangeMessages((prev) => [...prev, userMsg, { role: 'assistant', content: '', ts: Date.now() }]);
     setInput('');
-    setBusy(true);
+    setPendingNoteId(noteId);
     setError(null);
 
     const controller = new AbortController();
@@ -102,12 +115,12 @@ export default function AgentPanel({
         });
       },
       onDone: () => {
-        setBusy(false);
+        setPendingNoteId(null);
         abortRef.current = null;
       },
       onError: (e) => {
-        setError(e.message);
-        setBusy(false);
+        setError({ noteId, message: e.message });
+        setPendingNoteId(null);
         onChangeMessages((prev) => {
           const last = prev[prev.length - 1];
           if (last && last.role === 'assistant' && !last.content) return prev.slice(0, -1);
@@ -175,19 +188,26 @@ export default function AgentPanel({
                   </div>
                   <div className="whitespace-pre-wrap leading-relaxed text-paper-100 selectable">
                     {m.content}
-                    {busy && i === messages.length - 1 && m.role === 'assistant' && (
+                    {pendingNoteId === noteId && i === messages.length - 1 && m.role === 'assistant' && (
                       <span className="inline-block w-1.5 h-3.5 bg-amber-400 ml-0.5 align-middle animate-pulse" />
                     )}
                   </div>
                 </div>
               ))}
-              {error && (
-                <div className="text-red-400 text-xs font-mono whitespace-pre-wrap">{error}</div>
+              {error?.noteId === noteId && (
+                <div className="text-red-400 text-xs font-mono whitespace-pre-wrap">{error.message}</div>
               )}
             </div>
 
-            <div className="border-t border-ink-700 p-2 flex gap-2 no-drag">
+            <div
+              className="border-t border-ink-700 px-2 pt-2 text-xs text-paper-200 truncate"
+              title={contextTitle || 'Untitled'}
+            >
+              Note: <span className="text-amber-400">{contextTitle || 'Untitled'}</span>
+            </div>
+            <div className="p-2 flex gap-2 no-drag">
               <textarea
+                key={noteId}
                 value={input}
                 onChange={(e) => setInput(e.target.value)}
                 onKeyDown={(e) => {
@@ -205,8 +225,9 @@ export default function AgentPanel({
                 <button
                   type="button"
                   onClick={cancel}
-                  className="px-3 h-[38px] self-end bg-red-600 text-white rounded hover:bg-red-500 transition-colors flex items-center justify-center"
-                  title="Stop"
+                  disabled={pendingNoteId !== noteId}
+                  className="px-3 h-[38px] self-end bg-red-600 text-white rounded hover:bg-red-500 disabled:opacity-30 disabled:cursor-not-allowed transition-colors flex items-center justify-center"
+                  title={pendingNoteId === noteId ? 'Stop' : 'Waiting for a reply in another note'}
                 >
                   <StopCircle size={14} />
                 </button>

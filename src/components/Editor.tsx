@@ -235,6 +235,14 @@ export default function Editor({
           type="text"
           value={note.title}
           onChange={(e) => onChange({ title: e.target.value })}
+          onKeyDown={(e) => {
+            if (e.key !== 'Enter' || e.nativeEvent.isComposing || e.nativeEvent.keyCode === 229 ||
+                e.ctrlKey || e.metaKey || e.altKey || e.shiftKey || e.repeat) return;
+            const editor = textareaRef.current;
+            if (!editor) return; // Start screen or Markdown preview
+            e.preventDefault();
+            editor.focus();
+          }}
           placeholder="Title this note…"
           spellCheck
           data-quill-title-for={note.id}

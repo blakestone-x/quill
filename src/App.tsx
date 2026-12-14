@@ -671,6 +671,7 @@ export default function App() {
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      if (e.isComposing) return;
       if (!(e.ctrlKey || e.metaKey)) return;
       if (e.shiftKey) {
         if (e.key.toLowerCase() === 'f') {

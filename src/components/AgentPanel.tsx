@@ -211,6 +211,8 @@ export default function AgentPanel({
                 value={input}
                 onChange={(e) => setInput(e.target.value)}
                 onKeyDown={(e) => {
+                  // Enter may confirm an IME candidate, not submit the note and draft.
+                  if (e.nativeEvent.isComposing) return;
                   if (e.key === 'Enter' && !e.shiftKey) {
                     e.preventDefault();
                     send();
@@ -282,6 +284,7 @@ function ApiKeyPrompt({ onSave }: { onSave: (k: string) => void }) {
         value={key}
         onChange={(e) => setKey(e.target.value)}
         onKeyDown={(e) => {
+          if (e.nativeEvent.isComposing) return;
           if (e.key === 'Enter' && key.trim()) onSave(key.trim());
         }}
         placeholder="sk-ant-…"

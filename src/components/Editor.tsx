@@ -136,6 +136,8 @@ export default function Editor({
 
   const handleKeyDown = useCallback(
     (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
+      if (e.nativeEvent.isComposing) return;
+
       // Ctrl+Z within 5s of an autocorrect → undo just the correction.
       if (
         (e.ctrlKey || e.metaKey) &&

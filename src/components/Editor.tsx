@@ -160,7 +160,7 @@ export default function Editor({
       }
 
       // Inline calculator: 4+5+6=  →  4+5+6= 15
-      if (e.key === '=') {
+      if (e.key === '=' && !e.ctrlKey && !e.metaKey && !e.altKey && !e.repeat) {
         const ta = e.currentTarget;
         const cursor = ta.selectionStart;
         if (cursor !== ta.selectionEnd) return;

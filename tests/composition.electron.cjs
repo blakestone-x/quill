@@ -32,6 +32,11 @@ async function exercise() {
   const typo = await press(editor, 'Enter', composing);
   type(editor, '2+3');
   const math = await press(editor, '=', composing);
+  // A shortcut or held key must not insert an inline result.
+  for (const flag of ['ctrlKey', 'metaKey', 'altKey', 'repeat']) {
+    const [handled, value] = await press(editor, '=', { [flag]: true });
+    if (handled || value !== '2+3') throw new Error(flag + ' + = changed the note: ' + value);
+  }
   const normalMath = await press(editor, '=');
   const [shortcutHandled] = await press(editor, 'f', { ctrlKey: true, isComposing: true });
 

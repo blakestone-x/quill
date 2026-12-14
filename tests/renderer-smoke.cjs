@@ -5,7 +5,7 @@ const { resolve } = require('node:path');
 const { mkdtempSync, rmSync } = require('node:fs');
 const { tmpdir } = require('node:os');
 
-module.exports = function run(entry, exercise, check) {
+module.exports = function run(entry, exercise, check, beforeLoad) {
   // The parent removes the temporary profile after Chromium releases its files.
   if (!process.versions.electron) {
     const profile = mkdtempSync(resolve(tmpdir(), 'quill-renderer-'));
@@ -27,6 +27,14 @@ module.exports = function run(entry, exercise, check) {
     session.defaultSession.webRequest.onBeforeRequest({ urls: ['http://*/*', 'https://*/*'] },
       (_, done) => done({ cancel: true }));
     const win = new BrowserWindow({ show: false, webPreferences: { offscreen: true } });
+    if (beforeLoad) {
+      // Initialize the page target before installing a fixture for the next navigation.
+      await win.loadURL('about:blank');
+      const debug = win.webContents.debugger;
+      debug.attach();
+      await debug.sendCommand('Page.enable');
+      await debug.sendCommand('Page.addScriptToEvaluateOnNewDocument', { source: `(${beforeLoad})()` });
+    }
     await win.loadFile(resolve(__dirname, '../out/renderer/index.html'));
     const result = await win.webContents.executeJavaScript(`(${exercise})()`);
     check(result);

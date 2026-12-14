@@ -289,10 +289,19 @@ export default function App() {
     [queueWriteNote]
   );
 
+  const shortcutPane = useCallback(() => {
+    if (panes.length === 1) return panes[0];
+    return panes.find((pane) => pane.id === focusedPaneId);
+  }, [panes, focusedPaneId]);
+
+  // The agent and knowledge-base menu must act on the same visible note.
+  const activePane = shortcutPane() ?? panes[0];
+  const activeNote = notes.find((n) => n.id === activePane?.activeNoteId);
+  const activeNoteId = activeNote?.id;
+
   const setLiveSync = useCallback(
     (mode: 'off' | 'session' | 'template') => {
-      const first = panes[0];
-      const noteId = first?.activeNoteId;
+      const noteId = activeNoteId;
       if (!noteId) return;
       setNotes((prev) => {
         const next = prev.map((n) =>
@@ -310,7 +319,7 @@ export default function App() {
         flashToast(`Live-syncing as ${mode} → knowledge base`);
       }
     },
-    [panes, queueWriteNote, queueLiveSync, flashToast]
+    [activeNoteId, queueWriteNote, queueLiveSync, flashToast]
   );
 
   const deleteNoteGlobal = useCallback((noteId: string) => {
@@ -593,11 +602,6 @@ export default function App() {
 
   const toggleAgent = useCallback(() => setAgentOpen((o) => !o), []);
 
-  const shortcutPane = useCallback(() => {
-    if (panes.length === 1) return panes[0];
-    return panes.find((pane) => pane.id === focusedPaneId);
-  }, [panes, focusedPaneId]);
-
   const jumpToHit = useCallback((noteId: string, field: ScrollSignal['field'], position: number) => {
     setPanes((prev) => {
       let found = false;
@@ -650,24 +654,18 @@ export default function App() {
   );
 
   const pushSession = useCallback(async () => {
-    const first = panes[0];
-    const noteId = first?.activeNoteId;
-    if (!noteId) return;
-    const note = notes.find((n) => n.id === noteId);
+    const note = activeNote;
     if (!note) return;
     const result = await pushNoteAsSessionLog(note, agentHistory[note.id] ?? []);
     flashToast(result.ok ? `Pushed to knowledge base working tier` : `Push failed: ${result.reason}`);
-  }, [panes, notes, agentHistory, flashToast]);
+  }, [activeNote, agentHistory, flashToast]);
 
   const pushTemplate = useCallback(async () => {
-    const first = panes[0];
-    const noteId = first?.activeNoteId;
-    if (!noteId) return;
-    const note = notes.find((n) => n.id === noteId);
+    const note = activeNote;
     if (!note) return;
     const result = await pushNoteAsTemplate(note);
     flashToast(result.ok ? `Saved template to procedural tier` : `Save failed: ${result.reason}`);
-  }, [panes, notes, flashToast]);
+  }, [activeNote, flashToast]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -723,9 +721,6 @@ export default function App() {
     return () => window.removeEventListener('keydown', onKey);
   }, [createNote, shortcutPane, deleteFromPane, searchOpen, togglePin, toggleAgent, toggleLayout]);
 
-  const activeNote = notes.find((n) => n.id === panes[0]?.activeNoteId) ?? notes[0] ?? null;
-  const agentPane = shortcutPane() ?? panes[0];
-  const agentNote = notes.find((n) => n.id === agentPane?.activeNoteId);
   const activeLiveSync = activeNote?.knowledgeBaseSync ?? 'off';
 
   const selectAnyNote = useCallback((noteId: string) => {
@@ -791,16 +786,16 @@ export default function App() {
             knowledgeBaseAvailable={knowledgeBaseAvailable}
           />
         </div>
-        {agentOpen && agentNote && (
+        {agentOpen && activeNote && (
           <AgentPanel
             width={agentWidth}
             onResize={setAgentWidth}
-            noteId={agentNote.id}
-            context={agentNote.content}
-            contextTitle={agentNote.title}
-            messages={agentHistory[agentNote.id] ?? []}
-            onChangeMessages={(updater) => updateAgentMessages(agentNote.id, updater)}
-            onClearMessages={() => clearAgentMessages(agentNote.id)}
+            noteId={activeNote.id}
+            context={activeNote.content}
+            contextTitle={activeNote.title}
+            messages={agentHistory[activeNote.id] ?? []}
+            onChangeMessages={(updater) => updateAgentMessages(activeNote.id, updater)}
+            onClearMessages={() => clearAgentMessages(activeNote.id)}
             onClose={toggleAgent}
           />
         )}

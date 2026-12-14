@@ -13,9 +13,11 @@ async function exercise() {
   }
   await waitFor(() => get('textarea'));
   const source = '# Start\n\n' + 'A paragraph.\n\n'.repeat(120) + 'Last paragraph.';
-  const editor = get('textarea');
-  Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set.call(editor, source);
-  editor.dispatchEvent(new Event('input', { bubbles: true }));
+  function edit(editor, value) {
+    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set.call(editor, value);
+    editor.dispatchEvent(new Event('input', { bubbles: true }));
+  }
+  edit(get('textarea'), source);
 
   const checks = [];
   for (const layout of ['single', 'split']) {
@@ -23,6 +25,12 @@ async function exercise() {
       get('[title^="Horizontal split"]').click();
       await waitFor(() => document.querySelectorAll('textarea').length === 2);
     }
+    const before = get('textarea');
+    const start = source.indexOf('paragraph', layout === 'single' ? 660 : 940);
+    before.focus();
+    before.setSelectionRange(start, start + 9, 'backward');
+    before.scrollTop = layout === 'single' ? 1810 : 2710;
+    const top = before.scrollTop;
     get('[title="Preview (markdown)"]').click();
     await waitFor(() => get('.markdown-body'));
     const article = get('.markdown-body');
@@ -38,15 +46,36 @@ async function exercise() {
     });
     get('[title="Edit"]').click();
     await waitFor(() => !get('.markdown-body'));
-    if (get('textarea').value !== source) throw new Error('Preview changed the Markdown source');
+    const after = get('textarea');
+    if (after.value !== source) throw new Error('Preview changed the Markdown source');
+    checks.at(-1).restored = {
+      selection: after.selectionStart === start && after.selectionEnd === start + 9 &&
+        after.selectionDirection === 'backward',
+      scroll: top > 0 && after.scrollTop === top,
+      focus: document.activeElement === after
+    };
+  }
+  // Both panes now show the same note. Old offsets must not select
+  // unrelated text after the other editor changes the source.
+  get('[title="Preview (markdown)"]').click();
+  await waitFor(() => get('.markdown-body'));
+  const changed = 'Revised elsewhere.\n' + source;
+  edit(get('textarea'), changed);
+  await waitFor(() => get('.markdown-body').innerText.includes('Revised elsewhere'));
+  get('[title="Edit"]').click();
+  await waitFor(() => !get('.markdown-body'));
+  const updated = get('textarea');
+  if (updated.value !== changed || updated.selectionStart !== updated.selectionEnd) {
+    throw new Error('Stale editor state restored over a change from the other pane');
   }
   return checks;
 }
 
 run(__filename, exercise, (checks) => {
   console.log(checks);
-  for (const { layout, scroll, visible, focused } of checks) {
+  for (const { layout, scroll, visible, focused, restored } of checks) {
     assert.ok(scroll > 0 && visible, `Last paragraph unreachable in ${layout} layout`);
+    assert.deepEqual(restored, { selection: true, scroll: true, focus: true });
     assert.ok(focused, `Preview cannot receive keyboard focus in ${layout} layout`);
   }
 });

@@ -24,7 +24,43 @@ export default function Editor({
   bodyOverride,
   focusTitleSignal
 }: Props) {
-  const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const textareaRef = useRef<HTMLTextAreaElement | null>(null);
+  const readingPlace = useRef<{
+    id: string;
+    text: string;
+    start: number;
+    end: number;
+    direction: HTMLTextAreaElement['selectionDirection'];
+    top: number;
+  } | null>(null);
+
+  // React detaches the ref before removing the textarea for preview. Capture
+  // the live selection and scroll then, not after the element is offscreen.
+  const attachEditor = useCallback((editor: HTMLTextAreaElement | null) => {
+    const previous = textareaRef.current;
+    textareaRef.current = editor;
+    // Blank notes can also unmount the body to show the start screen. Don't
+    // steal focus from the title field when the user starts naming one.
+    if (!editor && previous && previous.value.trim()) {
+      readingPlace.current = {
+        id: note.id,
+        text: previous.value,
+        start: previous.selectionStart,
+        end: previous.selectionEnd,
+        direction: previous.selectionDirection,
+        top: previous.scrollTop
+      };
+      return;
+    }
+    const place = readingPlace.current;
+    readingPlace.current = null;
+    // A tab switch or an edit in another pane invalidates those offsets.
+    if (!editor || !place || place.id !== note.id || place.text !== editor.value) return;
+    editor.focus({ preventScroll: true });
+    editor.setSelectionRange(place.start, place.end, place.direction);
+    editor.scrollTop = place.top;
+  }, [note.id]);
+
   const titleRef = useRef<HTMLInputElement>(null);
   const [flash, setFlash] = useState(false);
   const lastSignalToken = useRef<number | undefined>(undefined);
@@ -200,7 +236,7 @@ export default function Editor({
       <div className="flex-1 min-h-0 relative">
         {bodyOverride ?? (
           <textarea
-            ref={textareaRef}
+            ref={attachEditor}
             value={note.content}
             onChange={(e) => onChange({ content: e.target.value })}
             onKeyDown={handleKeyDown}

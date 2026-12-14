@@ -671,6 +671,12 @@ export default function App() {
     const onKey = (e: KeyboardEvent) => {
       if (e.isComposing) return;
       if (!(e.ctrlKey || e.metaKey)) return;
+      // Modal focus doesn't stop keydown bubbling to window. Leave editing
+      // shortcuts to the search field, but don't let Ctrl/Cmd+W close Quill.
+      if (searchOpen) {
+        if (e.key.toLowerCase() === 'w') e.preventDefault();
+        return;
+      }
       if (e.shiftKey) {
         if (e.key.toLowerCase() === 'f') {
           e.preventDefault();
@@ -686,7 +692,7 @@ export default function App() {
         case 'w': {
           e.preventDefault();
           const pane = shortcutPane();
-          if (!searchOpen && pane?.activeNoteId) {
+          if (pane?.activeNoteId) {
             deleteFromPane(pane.id, pane.activeNoteId, { keepLastTab: true });
           }
           break;

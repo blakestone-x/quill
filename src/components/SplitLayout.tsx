@@ -8,6 +8,7 @@ import type {
   DropEdge,
   Layout,
   Note,
+  ScrollSignal,
   Pane as PaneType,
   PaneMode
 } from '../types';
@@ -42,7 +43,7 @@ interface Props {
   onSetPaneMode: (paneId: string, mode: PaneMode) => void;
   onDropOnEdge: (payload: DragPayload, targetPaneIdx: number, edge: DropEdge) => void;
   onSearch: () => void;
-  scrollSignals: Record<string, { position: number; token: number }>;
+  scrollSignals: Record<string, ScrollSignal>;
   titleFocusSignals: Record<string, number>;
   knowledgeBaseAvailable: boolean;
 }

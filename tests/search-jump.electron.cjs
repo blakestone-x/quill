@@ -21,7 +21,7 @@ async function exercise() {
   type(get('textarea'), 'first: needleA; finish');
   get('[title^="New tab"]').click();
   await waitFor(() => !get('textarea'));
-  type(get('[data-quill-title-for]'), 'Second');
+  type(get('[data-quill-title-for]'), 'İstanbul [Second]');
   await waitFor(() => get('textarea'));
   type(get('textarea'), 'second long prefix: needleB; finish');
 
@@ -43,6 +43,25 @@ async function exercise() {
     if (document.activeElement !== editor) throw new Error('Missing editor focus');
     positions.push(editor.selectionStart);
   }
+  // A title result must lead to that field, not the start of the body.
+  for (const query of ['needleA', '[second]', '[second]', 'needleB']) {
+    get('[title^="Search all notes"]').click();
+    await waitFor(() => get('[role=combobox]'));
+    type(get('[role=combobox]'), query);
+    await waitFor(() => get('[role=option]'));
+    get('[role=option]').click();
+    await waitFor(() => !get('dialog'));
+    const isTitle = query === '[second]';
+    const field = get(isTitle ? '[data-quill-title-for]' : 'textarea');
+    const expected = isTitle ? 'İstanbul [Second]' : query;
+    if (!field.value.includes(expected) || document.activeElement !== field ||
+        field.selectionStart !== field.value.indexOf(isTitle ? '[Second]' : query) ||
+        field.selectionEnd !== field.selectionStart) {
+      throw new Error(query + ' landed in ' + document.activeElement.tagName +
+        ' at ' + document.activeElement.selectionStart);
+    }
+  }
+
   // One logical line spanning many screens. Offsets alone do not guarantee
   // that the matching text is actually in the visible part of the textarea.
   const editor = get('textarea');

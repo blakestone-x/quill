@@ -37,3 +37,9 @@ export interface DragPayload {
   noteId: string;
   fromPaneId: string;
 }
+
+export interface ScrollSignal {
+  field: 'title' | 'content';
+  position: number;
+  token: number;
+}

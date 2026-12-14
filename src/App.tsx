@@ -12,6 +12,7 @@ import type {
   Note,
   Pane,
   PaneMode,
+  ScrollSignal,
   SplitMode
 } from './types';
 import type { ChatMessage } from './lib/agent';
@@ -38,11 +39,6 @@ Shortcuts:
 Delete this note to start fresh.`;
 
 const MAX_PANES: Record<Layout, number> = { single: 1, v: 2, h: 2, grid: 4 };
-
-interface ScrollSignal {
-  position: number;
-  token: number;
-}
 
 export default function App() {
   const [notes, setNotes] = useState<Note[]>([]);
@@ -602,7 +598,7 @@ export default function App() {
     return panes.find((pane) => pane.id === focusedPaneId);
   }, [panes, focusedPaneId]);
 
-  const jumpToHit = useCallback((noteId: string, position: number) => {
+  const jumpToHit = useCallback((noteId: string, field: ScrollSignal['field'], position: number) => {
     setPanes((prev) => {
       let found = false;
       const next = prev.map((p) => {
@@ -624,7 +620,7 @@ export default function App() {
     });
     // One editor serves multiple tabs. Per-note counters can repeat the last
     // token in that editor, and old requests shouldn't replay on a tab switch.
-    setScrollSignals({ [noteId]: { position, token: ++nextScrollToken.current } });
+    setScrollSignals({ [noteId]: { field, position, token: ++nextScrollToken.current } });
   }, []);
 
   const updateAgentMessages = useCallback(
@@ -818,7 +814,7 @@ export default function App() {
               selectAnyNote(hit.noteId);
               setAgentOpen(true);
             } else {
-              jumpToHit(hit.noteId, hit.position);
+              jumpToHit(hit.noteId, hit.field, hit.position);
             }
           }}
           onClose={() => setSearchOpen(false)}

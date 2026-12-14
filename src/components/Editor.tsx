@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import clsx from 'clsx';
-import type { Note } from '../types';
+import type { Note, ScrollSignal } from '../types';
 import { findExpressionBeforeCursor, tryEvaluate } from '../lib/calculator';
 import {
   autoCorrectBeforeBoundary,
@@ -12,7 +12,7 @@ import {
 interface Props {
   note: Note;
   onChange: (updates: Partial<Note>) => void;
-  scrollSignal?: { position: number; token: number };
+  scrollSignal?: ScrollSignal;
   bodyOverride?: React.ReactNode;
   focusTitleSignal?: number;
 }
@@ -105,6 +105,12 @@ export default function Editor({
   useEffect(() => {
     if (!scrollSignal || scrollSignal.token === lastSignalToken.current) return;
     lastSignalToken.current = scrollSignal.token;
+    if (scrollSignal.field === 'title') {
+      const title = titleRef.current;
+      title?.focus();
+      title?.setSelectionRange(scrollSignal.position, scrollSignal.position);
+      return;
+    }
     const ta = textareaRef.current;
     if (!ta) return;
     ta.focus();

@@ -36,6 +36,7 @@ async function exercise() {
     type(title, 'Planning document ' + String(i).padStart(2, '0'));
     await waitFor(() => tab() && get('textarea'));
     results.push(visible());
+    if (i === 0) type(get('textarea'), 'First body match');
   }
   if (strip.scrollWidth <= strip.clientWidth) throw new Error('Expected tab overflow');
 
@@ -55,7 +56,7 @@ async function exercise() {
   strip.scrollLeft = strip.scrollWidth;
   get('[title^="Search all notes"]').click();
   await waitFor(() => get('[role=combobox]'));
-  type(get('[role=combobox]'), 'Planning document 00');
+  type(get('[role=combobox]'), 'First body match');
   await waitFor(() => get('[role=option]'));
   get('[role=option]').click();
   await waitFor(() => !get('dialog') && title.value === 'Planning document 00');

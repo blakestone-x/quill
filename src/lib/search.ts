@@ -32,7 +32,7 @@ export function searchEverything(
       hits.push({
         noteId: note.id,
         noteTitle: title,
-        position: 0,
+        position: titleIdx,
         snippet: title,
         matchStart: titleIdx,
         matchLength: q.length,

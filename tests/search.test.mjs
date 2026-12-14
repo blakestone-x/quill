@@ -23,6 +23,7 @@ test('title, note and conversation highlights use literal source offsets', () =>
   assert.deepEqual(hits.map((h) => h.field), ['title', 'content', 'agent']);
   assert.deepEqual(hits.map((h) => h.snippet.slice(h.matchStart, h.matchStart + h.matchLength)),
     ['[A+B]', '[a+b]', '[A+b]']);
+  assert.equal(hits[0].position, title.indexOf('[A+B]'));
   assert.equal(hits[1].position, content.indexOf('[a+b]'));
   assert.equal(hits[2].position, message.indexOf('[A+b]'));
 });

@@ -16,6 +16,7 @@ import type {
   SplitMode
 } from './types';
 import type { ChatMessage } from './lib/agent';
+import type { SearchHit } from './lib/search';
 import { Autosave } from './lib/autosave';
 import * as storage from './lib/storage';
 import { pushNoteAsSessionLog, pushNoteAsTemplate, pushNoteLive, unlinkLive } from './lib/knowledge-base';
@@ -49,6 +50,7 @@ export default function App() {
   const [vRatio, setVRatio] = useState(0.5);
   const [hRatio, setHRatio] = useState(0.5);
   const [pinned, setPinned] = useState(false);
+  const [agentHit, setAgentHit] = useState<SearchHit | null>(null);
   const [agentOpen, setAgentOpen] = useState(false);
   const [agentWidth, setAgentWidth] = useState(340);
   const [loaded, setLoaded] = useState(false);
@@ -643,6 +645,7 @@ export default function App() {
 
   const clearAgentMessages = useCallback(
     (noteId: string) => {
+      setAgentHit(null);
       setAgentHistory((prev) => {
         const { [noteId]: _, ...rest } = prev;
         return rest;
@@ -727,6 +730,10 @@ export default function App() {
     return () => window.removeEventListener('keydown', onKey);
   }, [createNote, shortcutPane, deleteFromPane, searchOpen, togglePin, toggleAgent, toggleLayout]);
 
+  useEffect(() => {
+    if (!agentOpen || agentHit?.noteId !== activeNote?.id) setAgentHit(null);
+  }, [agentOpen, activeNote?.id, agentHit]);
+
   const activeLiveSync = activeNote?.knowledgeBaseSync ?? 'off';
 
   const selectAnyNote = useCallback((noteId: string) => {
@@ -799,6 +806,8 @@ export default function App() {
             noteId={activeNote.id}
             context={activeNote.content}
             contextTitle={activeNote.title}
+            onResumeChat={() => setAgentHit(null)}
+            searchHit={agentHit?.noteId === activeNote.id ? agentHit : null}
             messages={agentHistory[activeNote.id] ?? []}
             onChangeMessages={(updater) => updateAgentMessages(activeNote.id, updater)}
             onClearMessages={() => clearAgentMessages(activeNote.id)}
@@ -813,9 +822,11 @@ export default function App() {
           agentLogs={agentHistory}
           onPick={(hit) => {
             if (hit.field === 'agent') {
+              setAgentHit(hit);
               selectAnyNote(hit.noteId);
               setAgentOpen(true);
             } else {
+              setAgentHit(null);
               jumpToHit(hit.noteId, hit.field, hit.position);
             }
           }}

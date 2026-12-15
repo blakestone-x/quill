@@ -2,8 +2,11 @@ import { useEffect, useRef, useState } from 'react';
 import { Key, Send, Sparkles, StopCircle, Trash2, X } from 'lucide-react';
 import clsx from 'clsx';
 import { buildSystemPrompt, streamChat, DEFAULT_MODEL, type ChatMessage } from '../lib/agent';
+import type { SearchHit } from '../lib/search';
 
 interface Props {
+  searchHit: SearchHit | null;
+  onResumeChat: () => void;
   noteId: string;
   context: string;
   contextTitle: string;
@@ -16,6 +19,8 @@ interface Props {
 }
 
 export default function AgentPanel({
+  searchHit,
+  onResumeChat,
   noteId,
   context,
   contextTitle,
@@ -44,6 +49,7 @@ export default function AgentPanel({
   const [error, setError] = useState<{ noteId: string; message: string } | null>(null);
   const draggingRef = useRef(false);
   const scrollRef = useRef<HTMLDivElement>(null);
+  const matchRef = useRef<HTMLElement>(null);
   const abortRef = useRef<AbortController | null>(null);
 
   useEffect(() => {
@@ -72,8 +78,15 @@ export default function AgentPanel({
   }, [onResize]);
 
   useEffect(() => {
+    // A search may open the panel before its saved settings have loaded.
+    // Don't let incoming tokens pull the selected passage out of view.
+    if (searchHit) return;
     scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: 'smooth' });
-  }, [messages, busy]);
+  }, [messages, busy, searchHit]);
+
+  useEffect(() => {
+    matchRef.current?.scrollIntoView({ block: 'center', behavior: 'instant' });
+  }, [searchHit, apiKey]);
 
   const saveKey = async (k: string) => {
     const trimmed = k.trim();
@@ -91,6 +104,7 @@ export default function AgentPanel({
   const send = async () => {
     const prompt = input.trim();
     if (!prompt || !apiKey || busy) return;
+    onResumeChat();
     const userMsg: ChatMessage = { role: 'user', content: prompt, ts: Date.now() };
     onChangeMessages((prev) => [...prev, userMsg, { role: 'assistant', content: '', ts: Date.now() }]);
     setInput('');
@@ -187,7 +201,15 @@ export default function AgentPanel({
                     {m.role === 'user' ? 'YOU' : 'AGENT'}
                   </div>
                   <div className="whitespace-pre-wrap leading-relaxed text-paper-100 selectable">
-                    {m.content}
+                    {searchHit?.agentIndex === i ? (
+                      <>
+                        {m.content.slice(0, searchHit.position)}
+                        <mark ref={matchRef} className="bg-amber-500/40 text-paper-50">
+                          {m.content.slice(searchHit.position, searchHit.position + searchHit.matchLength)}
+                        </mark>
+                        {m.content.slice(searchHit.position + searchHit.matchLength)}
+                      </>
+                    ) : m.content}
                     {pendingNoteId === noteId && i === messages.length - 1 && m.role === 'assistant' && (
                       <span className="inline-block w-1.5 h-3.5 bg-amber-400 ml-0.5 align-middle animate-pulse" />
                     )}

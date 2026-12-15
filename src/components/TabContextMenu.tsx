@@ -1,8 +1,9 @@
 import { useEffect, useRef } from 'react';
-import { Pin, Trash2 } from 'lucide-react';
+import { Pin, Trash2, X } from 'lucide-react';
 import { TAB_COLORS } from '../types';
 
 interface Props {
+  actionLabel: 'Close tab' | 'Delete note';
   x: number;
   y: number;
   currentColor?: string;
@@ -14,6 +15,7 @@ interface Props {
 }
 
 export default function TabContextMenu({
+  actionLabel,
   x,
   y,
   currentColor,
@@ -101,8 +103,8 @@ export default function TabContextMenu({
         }}
         className="w-full flex items-center gap-2 px-2 py-1.5 rounded text-xs text-paper-100 hover:bg-red-600 hover:text-white transition-colors"
       >
-        <Trash2 size={12} />
-        Close tab
+        {actionLabel === 'Delete note' ? <Trash2 size={12} /> : <X size={12} />}
+        {actionLabel}
       </button>
     </div>
   );

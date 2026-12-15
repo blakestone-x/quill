@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import TabBar from './TabBar';
 import Editor from './Editor';
 import MarkdownPreview from './MarkdownPreview';
@@ -165,6 +165,11 @@ function PaneCell({ pane, paneIdx, props }: PaneCellProps) {
     onSearch,
     knowledgeBaseAvailable
   } = props;
+  // An inactive tab in a different pane still keeps the note alive.
+  const openElsewhere = useMemo(
+    () => new Set(props.panes.filter((p) => p.id !== pane.id).flatMap((p) => p.noteIds)),
+    [props.panes, pane.id]
+  );
   const paneMode: PaneMode = pane.mode ?? 'edit';
   const paneNotes = pane.noteIds
     .map((id) => notes.find((n) => n.id === id))
@@ -198,6 +203,7 @@ function PaneCell({ pane, paneIdx, props }: PaneCellProps) {
       onPointerDownCapture={() => props.onActivatePane(pane.id)}
     >
       <TabBar
+        openElsewhere={openElsewhere}
         paneId={pane.id}
         tabs={paneNotes}
         activeNoteId={pane.activeNoteId}

@@ -9,6 +9,7 @@ type DropSlot = { targetNoteId: string; side: 'before' | 'after' } | 'end' | nul
 interface Props {
   paneId: string;
   tabs: Note[];
+  openElsewhere: ReadonlySet<string>;
   activeNoteId: string | null;
   mode: PaneMode;
   onSelect: (id: string) => void;
@@ -32,6 +33,7 @@ interface Props {
 export default function TabBar({
   paneId,
   tabs,
+  openElsewhere,
   activeNoteId,
   mode,
   onSelect,
@@ -54,6 +56,7 @@ export default function TabBar({
     return [...pinned, ...rest];
   }, [tabs]);
 
+  const actionLabel = (id: string) => openElsewhere.has(id) ? 'Close tab' : 'Delete note';
   const activeTab = useRef<HTMLButtonElement>(null);
   const activeIndex = sortedTabs.findIndex((note) => note.id === activeNoteId);
   // Reveal programmatic selections and changes to the active tab's size or
@@ -195,8 +198,9 @@ export default function TabBar({
                     onDelete(note.id);
                   }
                 }}
-                className="opacity-0 group-hover:opacity-60 hover:opacity-100 transition-opacity text-[14px] leading-none px-1"
-                title="Close tab"
+                className="opacity-0 focus-visible:opacity-100 group-hover:opacity-60 hover:opacity-100 transition-opacity text-[14px] leading-none px-1"
+                title={actionLabel(note.id)}
+                aria-label={actionLabel(note.id)}
               >
                 ×
               </span>
@@ -235,6 +239,7 @@ export default function TabBar({
 
       {menu && (
         <TabContextMenu
+          actionLabel={actionLabel(menu.noteId)}
           x={menu.x}
           y={menu.y}
           currentColor={sortedTabs.find((t) => t.id === menu.noteId)?.color}

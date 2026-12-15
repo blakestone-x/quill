@@ -4,11 +4,12 @@ const assert = require('node:assert/strict');
 
 function fixture() {
   const content = ['First needle', 'line\n'.repeat(90), 'Second NEEDLE', 'tail\n'.repeat(90)].join('\n');
+  const windowsFile = text => text.replaceAll('\n', '\r\n');
   window.quill = {
     listNotes: async () => ['one', 'two'],
-    readNote: async id => '---\ntitle: ' + id + '\n---\nBody',
+    readNote: async id => windowsFile('---\ntitle: ' + id + '\n---\nBody\nline two'),
     readAgentLog: async id => id === 'two'
-      ? '## 2026-01-01 — user\nQuestion\n## 2026-01-01 — agent\n' + content
+      ? windowsFile('## 2026-01-01 — user\nQuestion\n## 2026-01-01 — agent\n' + content)
       : null,
     allSettings: async () => ({}),
     getStore: async key => key === 'apiKey' ? 'offline-fixture' : undefined,
@@ -45,6 +46,7 @@ async function exercise() {
     const bounds = panel.getBoundingClientRect();
     const hit = mark?.getBoundingClientRect();
     results.push({
+      body: get('textarea').value,
       title: get('[data-quill-title-for]').value,
       text: mark?.textContent ?? null,
       visible: !!hit && hit.top >= bounds.top && hit.bottom <= bounds.bottom
@@ -61,6 +63,6 @@ async function exercise() {
 }
 
 run(__filename, exercise, results => {
-  assert.deepEqual(results, ['needle', 'NEEDLE', 'NEEDLE'].map(text => ({ title: 'two', text, visible: true })));
+  assert.deepEqual(results, ['needle', 'NEEDLE', 'NEEDLE'].map(text => ({ body: 'Body\nline two', title: 'two', text, visible: true })));
   console.log('Agent search reveals the exact occurrence across notes and repeated jumps.');
 }, fixture);

@@ -40,3 +40,39 @@ test('saving and reopening a Markdown note preserves literal titles and tags', a
   assert.deepEqual(legacy.tags, ['work', 'home']);
   assert.equal(legacy.pinned, true);
 });
+
+test('Windows Markdown loads at editor offsets and keeps agent history searchable', async (t) => {
+  const vite = await createServer({
+    configFile: false,
+    server: { middlewareMode: true, hmr: false, watch: null },
+    optimizeDeps: { noDiscovery: true }
+  });
+  t.after(() => vite.close());
+  const { readNote, readAgentLog, writeNote } = await vite.ssrLoadModule('/src/lib/storage.ts');
+  const { searchEverything } = await vite.ssrLoadModule('/src/lib/search.ts');
+  let raw = '---\r\ntitle: Draft\r\n---\r\n\r\nintro\r\nneedle\r\n';
+  globalThis.window = {
+    quill: {
+      readNote: async () => raw,
+      writeNote: async (_, text) => { raw = text; return true; },
+      readAgentLog: async () => [
+        '---', 'kind: agent_log', '---',
+        '## 2026-01-01 — user', '', 'Question', '',
+        '## 2026-01-02 — agent (model)', '', 'First', 'needle', ''
+      ].join('\r\n')
+    }
+  };
+  t.after(() => { delete globalThis.window; });
+
+  const note = await readNote('sample');
+  assert.equal(note.content, '\nintro\nneedle\n');
+  await writeNote(note);
+  assert.equal((await readNote('sample')).content, note.content);
+  const log = await readAgentLog('sample');
+  assert.deepEqual(log, [
+    { role: 'user', ts: Date.parse('2026-01-01'), content: 'Question' },
+    { role: 'assistant', ts: Date.parse('2026-01-02'), content: 'First\nneedle' }
+  ]);
+  const hits = searchEverything([note], { sample: log }, 'needle');
+  assert.deepEqual(hits.map(h => [h.field, h.position]), [['content', 7], ['agent', 6]]);
+});

@@ -7,6 +7,9 @@ export interface ParsedMarkdown {
 }
 
 export function parseMarkdown(text: string): ParsedMarkdown {
+  // Match textarea offsets and agent heading boundaries even after a Windows
+  // editor rewrites the file. Normalize before consuming the closing newline.
+  text = text.replace(/\r\n?/g, '\n');
   if (!text.startsWith('---')) return { meta: {}, body: text };
   const nl = text.indexOf('\n');
   if (nl === -1) return { meta: {}, body: text };

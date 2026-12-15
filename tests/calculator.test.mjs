@@ -45,3 +45,14 @@ test('malformed exponents and standalone e do not become arithmetic', () => {
     assert.equal(inline(text), null, text);
   }
 });
+
+test('calculates whole comma-grouped amounts rather than the suffix after the last comma', () => {
+  assert.equal(inline('Budget: 1,200+50'), '1250');
+  assert.equal(inline('1,000,000-(2,500.50*2)'), '994999');
+  assert.equal(inline('Rate 1,200e-2+1'), '13');
+  assert.equal(inline('Price, 2+3'), '5');
+  assert.equal(inline('Line 1, 2+3'), '5');
+  for (const text of ['1,20+50', '1,,000+1', '1.2,000+3', '2e1,000+1', '1234,567+1']) {
+    assert.equal(inline(text), null, text);
+  }
+});

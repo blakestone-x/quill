@@ -2,8 +2,10 @@ import { evaluate } from 'mathjs';
 
 // Keep e/E in the candidate so the exponent can't silently
 // become a separate calculation (e.g. evaluating only "-7*2" in "1e-7*2").
-const EXPR_TAIL = /([\d.eE\t ()+\-*/^%]+)$/;
-const NUMBER = /(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?/g;
+// A comma followed by whitespace separates prose or list items. Keep other
+// commas until validation so malformed amounts can't evaluate as a suffix.
+const EXPR_TAIL = /((?:[\d.eE\t ()+\-*/^%]|,(?![ \t]))+)$/;
+const NUMBER = /(?:(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?/g;
 
 export interface ExpressionMatch {
   expr: string;
@@ -23,11 +25,11 @@ export function findExpressionBeforeCursor(text: string, cursor: number): Expres
   const shape = trimmed.replace(NUMBER, '#');
   // Only complete numbers may contain a decimal point or exponent.
   // A sign inside one is not a binary operator.
-  if (/[eE.]|##/.test(shape) || !shape.includes('#')) return null;
+  if (/[eE.,]|##/.test(shape) || !shape.includes('#')) return null;
   if (!/[+\-*/^%]/.test(shape) || /^[+-]?#$/.test(shape)) return null;
 
   const leadingWhitespace = raw.length - raw.trimStart().length;
-  return { expr: trimmed, leadingWhitespace };
+  return { expr: trimmed.replace(/,/g, ''), leadingWhitespace };
 }
 
 export function tryEvaluate(expr: string): string | null {

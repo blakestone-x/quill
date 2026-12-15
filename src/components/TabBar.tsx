@@ -77,20 +77,16 @@ export default function TabBar({
     setDropSlot(null);
   };
 
-  const handleTabDragOver = (e: React.DragEvent, noteId: string) => {
-    if (!e.dataTransfer.types.includes('application/x-quill-tab')) return;
-    e.preventDefault();
-    e.dataTransfer.dropEffect = 'move';
-    const rect = e.currentTarget.getBoundingClientRect();
-    const side = e.clientX < rect.left + rect.width / 2 ? 'before' : 'after';
-    setDropSlot({ targetNoteId: noteId, side });
-  };
-
-  const handleTrailingDragOver = (e: React.DragEvent) => {
-    if (!e.dataTransfer.types.includes('application/x-quill-tab')) return;
-    e.preventDefault();
-    e.dataTransfer.dropEffect = 'move';
-    setDropSlot('end');
+  // Resolve the target once at strip level. A bubbling dragover on a tab
+  // must not also select the trailing slot, even on the first event.
+  const slotAt = (e: React.DragEvent): NonNullable<DropSlot> => {
+    const tab = (e.target as Element).closest<HTMLButtonElement>('button[data-tab-id]');
+    if (!tab?.dataset.tabId) return 'end';
+    const rect = tab.getBoundingClientRect();
+    return {
+      targetNoteId: tab.dataset.tabId,
+      side: e.clientX < rect.left + rect.width / 2 ? 'before' : 'after'
+    };
   };
 
   const handleDrop = (e: React.DragEvent) => {
@@ -103,15 +99,15 @@ export default function TabBar({
     } catch {
       return;
     }
-    const slot = dropSlot;
+    const slot = slotAt(e);
     setDropSlot(null);
     setDraggingId(null);
 
     if (payload.fromPaneId === paneId) {
       if (slot === 'end') onReorder(payload.noteId, null, 'end');
-      else if (slot) onReorder(payload.noteId, slot.targetNoteId, slot.side);
+      else if (slot.targetNoteId !== payload.noteId) onReorder(payload.noteId, slot.targetNoteId, slot.side);
     } else {
-      if (slot === 'end' || !slot) onMoveBetweenPanes(payload, null, 'end');
+      if (slot === 'end') onMoveBetweenPanes(payload, null, 'end');
       else onMoveBetweenPanes(payload, slot.targetNoteId, slot.side);
     }
   };
@@ -120,14 +116,15 @@ export default function TabBar({
     <div
       className="h-9 bg-ink-800 border-b border-ink-700 flex items-stretch overflow-x-auto overflow-y-hidden no-drag relative"
       onDragOver={(e) => {
-        if (e.dataTransfer.types.includes('application/x-quill-tab') && !dropSlot) {
+        if (e.dataTransfer.types.includes('application/x-quill-tab')) {
           e.preventDefault();
-          setDropSlot('end');
+          e.dataTransfer.dropEffect = 'move';
+          setDropSlot(slotAt(e));
         }
       }}
       onDrop={handleDrop}
       onDragLeave={(e) => {
-        if (e.currentTarget === e.target) setDropSlot(null);
+        if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDropSlot(null);
       }}
     >
       {sortedTabs.map((note) => {
@@ -139,7 +136,7 @@ export default function TabBar({
           dropSlot && dropSlot !== 'end' && dropSlot.targetNoteId === note.id && dropSlot.side === 'after';
         return (
           <div key={note.id} className="flex items-stretch relative">
-            {showBefore && <div className="absolute left-0 top-1 bottom-1 w-[2px] bg-amber-400" />}
+            {showBefore && <div className="pointer-events-none absolute left-0 top-1 bottom-1 w-[2px] bg-amber-400" />}
             <button
               type="button"
               ref={active ? activeTab : undefined}
@@ -147,8 +144,7 @@ export default function TabBar({
               draggable
               onDragStart={(e) => handleDragStart(e, note.id)}
               onDragEnd={handleDragEnd}
-              onDragOver={(e) => handleTabDragOver(e, note.id)}
-              onDrop={handleDrop}
+              data-tab-id={note.id}
               onClick={() => onSelect(note.id)}
               onContextMenu={(e) => {
                 e.preventDefault();
@@ -206,7 +202,7 @@ export default function TabBar({
               </span>
               {active && <span className="absolute bottom-0 left-0 right-0 h-[2px] bg-amber-400" />}
             </button>
-            {showAfter && <div className="absolute right-0 top-1 bottom-1 w-[2px] bg-amber-400" />}
+            {showAfter && <div className="pointer-events-none absolute right-0 top-1 bottom-1 w-[2px] bg-amber-400" />}
           </div>
         );
       })}
@@ -218,9 +214,9 @@ export default function TabBar({
       >
         <Plus size={14} />
       </button>
-      <div className="flex-1 relative" onDragOver={handleTrailingDragOver} onDrop={handleDrop}>
+      <div className="flex-1 relative">
         {dropSlot === 'end' && sortedTabs.length > 0 && (
-          <div className="absolute left-0 top-1 bottom-1 w-[2px] bg-amber-400" />
+          <div className="pointer-events-none absolute left-0 top-1 bottom-1 w-[2px] bg-amber-400" />
         )}
       </div>
       <button

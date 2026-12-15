@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { isCompositionKey } from '../lib/keyboard';
 import { Key, Send, Sparkles, StopCircle, Trash2, X } from 'lucide-react';
 import clsx from 'clsx';
 import { buildSystemPrompt, streamChat, DEFAULT_MODEL, type ChatMessage } from '../lib/agent';
@@ -234,7 +235,7 @@ export default function AgentPanel({
                 onChange={(e) => setInput(e.target.value)}
                 onKeyDown={(e) => {
                   // Enter may confirm an IME candidate, not submit the note and draft.
-                  if (e.nativeEvent.isComposing) return;
+                  if (isCompositionKey(e.nativeEvent)) return;
                   if (e.key === 'Enter' && !e.shiftKey) {
                     e.preventDefault();
                     send();
@@ -306,7 +307,7 @@ function ApiKeyPrompt({ onSave }: { onSave: (k: string) => void }) {
         value={key}
         onChange={(e) => setKey(e.target.value)}
         onKeyDown={(e) => {
-          if (e.nativeEvent.isComposing) return;
+          if (isCompositionKey(e.nativeEvent)) return;
           if (e.key === 'Enter' && key.trim()) onSave(key.trim());
         }}
         placeholder="sk-ant-…"

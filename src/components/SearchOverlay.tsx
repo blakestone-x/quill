@@ -1,4 +1,5 @@
 import { useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { isCompositionKey } from '../lib/keyboard';
 import { FileText, MessageSquare, Search, X } from 'lucide-react';
 import type { Note } from '../types';
 import type { ChatMessage } from '../lib/agent';
@@ -48,7 +49,7 @@ export default function SearchOverlay({ notes, agentLogs, onPick, onClose }: Pro
   }, [selected, hits]);
 
   const onKeyDown = (e: React.KeyboardEvent) => {
-    if (e.nativeEvent.isComposing) return;
+    if (isCompositionKey(e.nativeEvent)) return;
     if (e.key === 'ArrowDown') {
       e.preventDefault();
       setSelected((s) => Math.min(s + 1, Math.max(0, hits.length - 1)));

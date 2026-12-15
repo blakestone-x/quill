@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { isCompositionKey } from './lib/keyboard';
 import { nanoid } from 'nanoid';
 import TitleBar from './components/TitleBar';
 import SplitLayout from './components/SplitLayout';
@@ -672,7 +673,7 @@ export default function App() {
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.isComposing) return;
+      if (isCompositionKey(e)) return;
       if (!(e.ctrlKey || e.metaKey)) return;
       // Modal focus doesn't stop keydown bubbling to window. Leave editing
       // shortcuts to the search field, but don't let Ctrl/Cmd+W close Quill.

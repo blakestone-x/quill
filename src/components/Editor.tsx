@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { isCompositionKey } from '../lib/keyboard';
 import clsx from 'clsx';
 import type { Note, ScrollSignal } from '../types';
 import { findExpressionBeforeCursor, tryEvaluate } from '../lib/calculator';
@@ -136,7 +137,7 @@ export default function Editor({
 
   const handleKeyDown = useCallback(
     (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
-      if (e.nativeEvent.isComposing) return;
+      if (isCompositionKey(e.nativeEvent)) return;
 
       // Ctrl+Z within 5s of an autocorrect → undo just the correction.
       if (
@@ -236,7 +237,7 @@ export default function Editor({
           value={note.title}
           onChange={(e) => onChange({ title: e.target.value })}
           onKeyDown={(e) => {
-            if (e.key !== 'Enter' || e.nativeEvent.isComposing || e.nativeEvent.keyCode === 229 ||
+            if (e.key !== 'Enter' || isCompositionKey(e.nativeEvent) ||
                 e.ctrlKey || e.metaKey || e.altKey || e.shiftKey || e.repeat) return;
             const editor = textareaRef.current;
             if (!editor) return; // Start screen or Markdown preview

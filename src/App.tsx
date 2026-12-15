@@ -681,50 +681,31 @@ export default function App() {
         if (e.key.toLowerCase() === 'w') e.preventDefault();
         return;
       }
-      if (e.shiftKey) {
-        if (e.key.toLowerCase() === 'f') {
-          e.preventDefault();
-          setSearchOpen(true);
-        }
-        return;
-      }
-      switch (e.key) {
-        case 'n':
-          e.preventDefault();
-          createNote(shortcutPane()?.id);
-          break;
-        case 'w': {
-          e.preventDefault();
+      // AltGr can arrive as Ctrl+Alt (e.g. typing a literal backslash).
+      if (e.altKey || e.getModifierState('AltGraph')) return;
+      const key = e.key.toLowerCase();
+      if (e.shiftKey && key !== 'f') return;
+
+      // Consume repeats of workspace commands without running them again.
+      // Unrelated editing shortcuts still get their normal repeat behavior.
+      const once = (action: () => void) => {
+        e.preventDefault();
+        if (!e.repeat) action();
+      };
+      switch (key) {
+        case 'n': return once(() => createNote(shortcutPane()?.id));
+        case 'w': return once(() => {
           const pane = shortcutPane();
           if (pane?.activeNoteId) {
             deleteFromPane(pane.id, pane.activeNoteId, { keepLastTab: true });
           }
-          break;
-        }
-        case 'p':
-          e.preventDefault();
-          togglePin();
-          break;
-        case 'k':
-          e.preventDefault();
-          toggleAgent();
-          break;
-        case 'f':
-          e.preventDefault();
-          setSearchOpen(true);
-          break;
-        case '\\':
-          e.preventDefault();
-          toggleLayout('v');
-          break;
-        case '-':
-          e.preventDefault();
-          toggleLayout('h');
-          break;
-        case 'g':
-          e.preventDefault();
-          toggleLayout('grid');
-          break;
+        });
+        case 'p': return once(togglePin);
+        case 'k': return once(toggleAgent);
+        case 'f': return once(() => setSearchOpen(true));
+        case '\\': return once(() => toggleLayout('v'));
+        case '-': return once(() => toggleLayout('h'));
+        case 'g': return once(() => toggleLayout('grid'));
       }
     };
     window.addEventListener('keydown', onKey);

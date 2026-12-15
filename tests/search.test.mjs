@@ -34,3 +34,25 @@ test('repeated literal matches keep their offsets and the five-hit cap per note'
   assert.deepEqual(hits.map((h) => h.position), [0, 5, 10, 15, 20, 0, 5, 10, 15, 20]);
   assert.ok(hits.every((h) => h.snippet.slice(h.matchStart, h.matchStart + h.matchLength) === 'a  b'));
 });
+
+test('search stops reading a long conversation when the global result limit is full', () => {
+  const notes = [{ id: 'one', title: 'needle', content: 'needle' }];
+  let reads = 0;
+  const messages = Array.from({ length: 1000 }, (_, i) => ({
+    role: 'assistant',
+    get content() {
+      reads++;
+      return i === 0 ? 'no match' : 'needle '.repeat(6);
+    }
+  }));
+  const hits = searchEverything(notes, { one: messages }, 'needle', 8);
+  assert.deepEqual(hits.map(h => h.field), ['title', 'content', ...Array(6).fill('agent')]);
+  assert.deepEqual(hits.slice(2).map(h => h.agentIndex), [1, 1, 1, 1, 1, 2]);
+  assert.equal(reads, 3);
+});
+
+test('a title can fill the result limit without scanning the body', () => {
+  const notes = [{ id: 'one', title: 'needle', get content() { assert.fail('read past limit'); } }];
+  assert.deepEqual(searchEverything(notes, {}, 'needle', 1).map(h => h.field), ['title']);
+  assert.deepEqual(searchEverything(notes, {}, 'needle', 0), []);
+});

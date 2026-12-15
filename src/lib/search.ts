@@ -19,7 +19,8 @@ export function searchEverything(
   maxResults = 80
 ): SearchHit[] {
   const q = query.trim();
-  if (!q) return [];
+  maxResults = Math.floor(maxResults);
+  if (!q || !(maxResults > 0)) return [];
   // Match the original string: lowercasing can expand characters like İ
   // and shift every subsequent editor offset. Search terms are literal.
   const needle = new RegExp(q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'giu');
@@ -38,21 +39,21 @@ export function searchEverything(
         matchLength: q.length,
         field: 'title'
       });
+      if (hits.length >= maxResults) return hits;
     }
-    pushHitsInText(hits, note.id, title, note.content, needle, 'content');
-    if (hits.length >= maxResults) return hits.slice(0, maxResults);
+    pushHitsInText(hits, note.id, title, note.content, needle, maxResults, 'content');
+    if (hits.length >= maxResults) return hits;
   }
 
   for (const note of notes) {
     const msgs = agentLogs[note.id] ?? [];
-    msgs.forEach((m, i) => {
-      pushHitsInText(hits, note.id, note.title || 'Untitled', m.content, needle, 'agent', i);
-      if (hits.length >= maxResults) return;
-    });
-    if (hits.length >= maxResults) return hits.slice(0, maxResults);
+    for (const [i, m] of msgs.entries()) {
+      pushHitsInText(hits, note.id, note.title || 'Untitled', m.content, needle, maxResults, 'agent', i);
+      if (hits.length >= maxResults) return hits;
+    }
   }
 
-  return hits.slice(0, maxResults);
+  return hits;
 }
 
 function pushHitsInText(
@@ -61,6 +62,7 @@ function pushHitsInText(
   noteTitle: string,
   text: string,
   needle: RegExp,
+  maxResults: number,
   field: 'content' | 'agent',
   agentIndex?: number
 ): void {
@@ -79,7 +81,7 @@ function pushHitsInText(
       field,
       agentIndex
     });
-    if (++count === 5) break;
+    if (++count === 5 || hits.length >= maxResults) break;
   }
 }
 

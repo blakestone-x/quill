@@ -91,6 +91,13 @@ export function autoCorrectBeforeBoundary(
   const before = text.slice(0, start);
   if (/[\p{L}\p{M}\p{N}_]$/u.test(before)) return null;
 
+  // An address or path may still be incomplete when the user types a
+  // boundary (e.g. the dot after me@teh). Only inspect the current token
+  // so ordinary prose after a space or newline still gets corrected.
+  let tokenStart = start;
+  while (tokenStart > 0 && !/\s/.test(text[tokenStart - 1])) tokenStart--;
+  if (/[\\/@]|\bwww\./i.test(text.slice(tokenStart, start))) return null;
+
   // Override: if the user has the same word elsewhere in the doc, respect it.
   const after = text.slice(end);
   const wordRegex = new RegExp(`\\b${escapeRegex(word)}\\b`, 'i');

@@ -37,3 +37,16 @@ test('do not rewrite the ends of identifiers or non-English words', () => {
   }
   assert.equal(autoCorrectBeforeBoundary('say: teh', 8)?.newText, 'say: the');
 });
+
+test('preserve address and path fragments until whitespace', () => {
+  for (const text of [
+    'go to https://example.test/dont', 'WWW.teh', 'user@teh', '@teh',
+    '[link](https://example.test/?q=teh', './notes/monday', 'C:\\notes\\monday'
+  ]) {
+    assert.equal(autoCorrectBeforeBoundary(text, text.length), null, text);
+  }
+  for (const separator of [' ', '\n', '\t', '\u00a0']) {
+    const prefix = 'https://example.test/' + separator;
+    assert.equal(autoCorrectBeforeBoundary(prefix + 'teh', prefix.length + 3)?.newText, prefix + 'the');
+  }
+});

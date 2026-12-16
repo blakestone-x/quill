@@ -11,7 +11,7 @@ A sharper notepad for Windows. Quill is a small Electron app for working on seve
 - **Always-on-top pin.** Hover Quill over any app. The pin rotates and glows amber when active.
 - **Global summon.** `Ctrl+Shift+Q` shows or hides the window from anywhere in Windows.
 - **Inline calculator.** Type `150+200+50=` and it resolves in place to `150+200+50= 400`. Backed by mathjs: parentheses, `%`, `^`, decimals, comma-grouped amounts (`1,200+50= 1250`) and scientific notation. Pasted math symbols work too: `36÷3−2×4= 4`. Continue from a result like `1e-7` by typing `*2=` to get `2e-7`.
-- **Autocorrect.** Local and dictionary-based, fires on word boundaries. It skips capitalized words, codes, and any word you've spelled the same way elsewhere in the note. `Ctrl+Z` within 5 seconds undoes just the correction if you haven’t edited the text or switched notes since.
+- **Autocorrect.** Local and dictionary-based, fires on word boundaries. It skips capitalized words, codes, address and path fragments (after `@`, `www.`, `/`, or `\` in the same token), and any word you've spelled the same way elsewhere in the note. `Ctrl+Z` within 5 seconds undoes just the correction if you haven’t edited the text or switched notes since.
 - **Markdown preview.** Toggle any pane between edit and rendered view. Output is sanitized with DOMPurify before rendering.
 - **Search.** `Ctrl+F` searches all notes and agent conversations together and jumps to the match.
 - **Agent panel.** Paste your Anthropic API key once, then ask about the active note; replies stream in token by token. The key is stored locally and requests go only to the Anthropic API. The only context sent is the active note and your conversation.

@@ -220,7 +220,7 @@ function HitRow({
           {hit.field === 'title' ? 'title' : hit.field === 'agent' ? 'agent' : `@${hit.position}`}
         </span>
       </div>
-      <div className="text-[12px] text-paper-200 font-mono leading-snug truncate">
+      <div className="text-[12px] text-paper-200 font-mono leading-snug flex whitespace-nowrap overflow-hidden">
         {renderSnippet(hit)}
       </div>
     </button>
@@ -229,14 +229,17 @@ function HitRow({
 
 function renderSnippet(hit: SearchHit) {
   const { snippet, matchStart, matchLength } = hit;
-  const before = snippet.slice(0, matchStart);
+  const before = snippet.slice(0, matchStart).replace(/\s+/g, ' ');
   const match = snippet.slice(matchStart, matchStart + matchLength);
-  const after = snippet.slice(matchStart + matchLength);
+  const after = snippet.slice(matchStart + matchLength).replace(/\s+/g, ' ');
   return (
     <>
-      {before}
-      <span className="bg-amber-500/40 text-paper-50 px-0.5 rounded-sm">{match}</span>
-      {after}
+      {/* Keep the match visible first, then show the closest context on each side. */}
+      <span className="flex justify-end overflow-hidden">
+        <span className="shrink-0 whitespace-pre">{before}</span>
+      </span>
+      <span className="shrink-0 max-w-full truncate bg-amber-500/40 text-paper-50 px-0.5 rounded-sm">{match}</span>
+      <span className="overflow-hidden text-ellipsis whitespace-pre">{after}</span>
     </>
   );
 }

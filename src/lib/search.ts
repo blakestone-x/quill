@@ -30,12 +30,13 @@ export function searchEverything(
     const title = note.title || 'Untitled';
     const titleIdx = title.search(needle);
     if (titleIdx !== -1) {
+      const snippet = extractSnippet(title, titleIdx, q.length);
       hits.push({
         noteId: note.id,
         noteTitle: title,
         position: titleIdx,
-        snippet: title,
-        matchStart: titleIdx,
+        snippet: snippet.text,
+        matchStart: snippet.matchStart,
         matchLength: q.length,
         field: 'title'
       });

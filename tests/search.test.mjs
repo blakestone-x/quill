@@ -56,3 +56,12 @@ test('a title can fill the result limit without scanning the body', () => {
   assert.deepEqual(searchEverything(notes, {}, 'needle', 1).map(h => h.field), ['title']);
   assert.deepEqual(searchEverything(notes, {}, 'needle', 0), []);
 });
+
+test('long title snippets keep the match in context without moving its jump target', () => {
+  const title = 'planning '.repeat(40) + 'January' + ' review'.repeat(40);
+  const [hit] = searchEverything([{ id: 'one', title, content: '' }], {}, 'january');
+  assert.equal(hit.noteTitle, title);
+  assert.equal(hit.position, title.indexOf('January'));
+  assert.equal(hit.snippet.slice(hit.matchStart, hit.matchStart + hit.matchLength), 'January');
+  assert.match(hit.snippet, /^….{0,40}January.{0,40}…$/);
+});

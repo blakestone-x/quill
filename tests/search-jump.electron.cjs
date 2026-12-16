@@ -82,6 +82,27 @@ async function exercise() {
     }
     scroll.push(editor.scrollTop);
   }
+  // A long common title prefix should not hide what distinguishes the result.
+  const title = 'weekly planning '.repeat(20) + 'distinctHit';
+  type(get('[data-quill-title-for]'), title);
+  get('[title^="Search all notes"]').click();
+  await waitFor(() => get('[role=combobox]'));
+  type(get('[role=combobox]'), 'distinctHit');
+  await waitFor(() => get('[role=option]'));
+  const highlight = [...get('[role=option]').querySelectorAll('span')]
+    .find(el => el.textContent === 'distinctHit');
+  get('[role=option]').style.width = '360px';
+  const bounds = highlight.getBoundingClientRect();
+  const row = get('[role=option]').getBoundingClientRect();
+  if (bounds.left < row.left || bounds.right > row.right) {
+    throw new Error('Title highlight clipped at ' + bounds.right + ' beyond row edge ' + row.right);
+  }
+  get('[role=option]').click();
+  await waitFor(() => !get('dialog'));
+  const field = get('[data-quill-title-for]');
+  if (field.value !== title || field.selectionStart !== title.indexOf('distinctHit')) {
+    throw new Error('Title jump lost its original offset');
+  }
   return { positions, scroll, max: editor.scrollHeight - editor.clientHeight, height: editor.clientHeight };
 }
 

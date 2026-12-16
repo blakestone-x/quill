@@ -486,6 +486,15 @@ export default function App() {
         return [...currentPanes, ...extra];
       }
 
+      if (target === 'single') {
+        // Keep the workspace's tab order, but continue reading the focused
+        // pane's note (and preview) even if every tab was already shared.
+        const noteIds = [...new Set(currentPanes.flatMap((p) => p.noteIds))];
+        const active = currentPanes.find((p) => p.id === focusedPaneId && p.activeNoteId)
+          ?? currentPanes[0];
+        return [{ ...active, noteIds, activeNoteId: active.activeNoteId ?? noteIds[0] ?? null }];
+      }
+
       const kept = currentPanes.slice(0, max);
       const dropped = currentPanes.slice(max);
       const covered = new Set(kept.flatMap((p) => p.noteIds));
@@ -502,7 +511,7 @@ export default function App() {
       return kept;
     });
     setLayout(target);
-  }, []);
+  }, [focusedPaneId]);
 
   const toggleLayout = useCallback(
     (target: Layout) => {

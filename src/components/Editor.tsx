@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { isCompositionKey } from '../lib/keyboard';
 import clsx from 'clsx';
 import type { Note, ScrollSignal } from '../types';
@@ -25,6 +25,13 @@ export default function Editor({
   bodyOverride,
   focusTitleSignal
 }: Props) {
+  const counts = useMemo(() => {
+    if (bodyOverride) return null;
+    const chars = characterCount(note.content);
+    const words = wordCount(note.content);
+    return `${chars} ${chars === 1 ? 'char' : 'chars'} · ${words} ${words === 1 ? 'word' : 'words'}`;
+  }, [note.content, bodyOverride]);
+
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   const readingPlace = useRef<{
     id: string;
@@ -268,14 +275,22 @@ export default function Editor({
       </div>
       {!bodyOverride && (
         <div className="px-4 py-1 border-t border-ink-800 flex items-center justify-between text-[10px] text-paper-200/60 font-mono no-drag">
-          <span>
-            {note.content.length} chars · {wordCount(note.content)} words
-          </span>
+          <span>{counts}</span>
           <span>edited {formatTime(note.updatedAt)}</span>
         </div>
       )}
     </div>
   );
+}
+
+const graphemes = new Intl.Segmenter(undefined, { granularity: 'grapheme' });
+
+// Display user-perceived characters; textarea offsets still use UTF-16.
+function characterCount(text: string): number {
+  if (!/[^\x00-\x7f]|\r\n/.test(text)) return text.length;
+  let count = 0;
+  for (const _ of graphemes.segment(text)) count++;
+  return count;
 }
 
 function wordCount(text: string): number {

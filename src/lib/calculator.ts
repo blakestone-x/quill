@@ -4,7 +4,7 @@ import { evaluate } from 'mathjs';
 // become a separate calculation (e.g. evaluating only "-7*2" in "1e-7*2").
 // A comma followed by whitespace separates prose or list items. Keep other
 // commas until validation so malformed amounts can't evaluate as a suffix.
-const EXPR_TAIL = /((?:[\d.eE\t ()+\-*/^%]|,(?![ \t]))+)$/;
+const EXPR_TAIL = /((?:[\d.eE\t ()+\-*/^%×÷−]|,(?![ \t]))+)$/;
 const NUMBER = /(?:(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?/g;
 
 export interface ExpressionMatch {
@@ -21,7 +21,8 @@ export function findExpressionBeforeCursor(text: string, cursor: number): Expres
   const raw = match.index && /[a-z]/i.test(before[match.index - 1])
     ? match[1].replace(/^[eE]+/, '')
     : match[1];
-  const trimmed = raw.trim();
+  // Normalize pasted math only for evaluation, leaving the note as written.
+  const trimmed = raw.trim().replace(/×/g, '*').replace(/÷/g, '/').replace(/−/g, '-');
   const shape = trimmed.replace(NUMBER, '#');
   // Only complete numbers may contain a decimal point or exponent.
   // A sign inside one is not a binary operator.

@@ -56,3 +56,14 @@ test('calculates whole comma-grouped amounts rather than the suffix after the la
     assert.equal(inline(text), null, text);
   }
 });
+
+test('pasted math symbols keep the whole expression, including signs and precedence', () => {
+  assert.equal(inline('Cost: 10×6+2'), '62');
+  assert.equal(inline('36÷3−2×4'), '4');
+  assert.equal(inline('−1,200+50'), '-1150');
+  assert.equal(inline('2e−3×5'), '0.01');
+  assert.equal(inline('1e−7'), null);
+  assert.equal(inline('1÷0'), null);
+  assert.equal(inline('−12'), null);
+  assert.equal(inline('1,20×3+1'), null);
+});

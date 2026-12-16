@@ -8,7 +8,11 @@ async function exercise() {
   const body = document.querySelector('textarea');
   body.focus();
   const results = [];
-  for (const text of ['Budget: 1,200+50 remaining', 'Cost: 1,200×3÷2−50 remaining']) {
+  for (const text of [
+    'Budget: 1,200+50 remaining',
+    'Cost: 1,200×3÷2−50 remaining',
+    'Total: 300,000+0.03 remaining'
+  ]) {
     document.execCommand('selectAll');
     document.execCommand('insertText', false, text);
     await pause();
@@ -23,5 +27,6 @@ async function exercise() {
 
 run(__filename, exercise, value => assert.deepEqual(value, [
   'Budget: 1,200+50= 1250 remaining',
-  'Cost: 1,200×3÷2−50= 1750 remaining'
+  'Cost: 1,200×3÷2−50= 1750 remaining',
+  'Total: 300,000+0.03= 300000.03 remaining'
 ]));

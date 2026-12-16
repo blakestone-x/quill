@@ -67,3 +67,9 @@ test('pasted math symbols keep the whole expression, including signs and precede
   assert.equal(inline('−12'), null);
   assert.equal(inline('1,20×3+1'), null);
 });
+
+test('rounding does not introduce extra digits into large decimal totals', () => {
+  assert.equal(inline('300,000+0.03'), '300000.03');
+  assert.equal(inline('−300,000−0.03'), '-300000.03');
+  assert.equal(inline('250,000,000+0.01'), '250000000.01');
+});

@@ -66,6 +66,6 @@ function formatNumber(n: number): string {
   if (Number.isInteger(n)) return String(n);
   // In the scientific-notation range round significant digits, not decimal places.
   if (Math.abs(n) < 1e-6) return String(Number(n.toPrecision(10)));
-  const rounded = Math.round(n * 1e10) / 1e10;
-  return String(rounded);
+  // Scaling by 1e10 can add digits to a clean total like 300000.03.
+  return String(Number(n.toFixed(10)));
 }

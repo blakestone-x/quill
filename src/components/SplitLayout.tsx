@@ -211,7 +211,7 @@ function PaneCell({ pane, paneIdx, props }: PaneCellProps) {
       knowledgeBaseAvailable={knowledgeBaseAvailable}
     />
   ) : paneMode === 'preview' && activeNote ? (
-    <MarkdownPreview content={activeNote.content} />
+    <MarkdownPreview noteId={activeNote.id} content={activeNote.content} />
   ) : undefined;
 
   return (

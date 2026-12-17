@@ -44,7 +44,8 @@ interface Props {
   onSetPaneMode: (paneId: string, mode: PaneMode) => void;
   onDropOnEdge: (payload: DragPayload, targetPaneIdx: number, edge: DropEdge) => void;
   onSearch: () => void;
-  scrollSignals: Record<string, ScrollSignal>;
+  scrollSignal?: ScrollSignal & { paneId: string; noteId: string };
+  onScrollHandled: (token: number) => void;
   titleFocusSignals: Record<string, number>;
   knowledgeBaseAvailable: boolean;
 }
@@ -151,7 +152,7 @@ function PaneCell({ pane, paneIdx, props }: PaneCellProps) {
   const {
     layout,
     notes,
-    scrollSignals,
+    scrollSignal,
     titleFocusSignals,
     onSelectNote,
     onCreateNote,
@@ -176,7 +177,7 @@ function PaneCell({ pane, paneIdx, props }: PaneCellProps) {
     .map((id) => notes.find((n) => n.id === id))
     .filter((n): n is Note => !!n);
   const activeNote = paneNotes.find((n) => n.id === pane.activeNoteId) ?? paneNotes[0] ?? null;
-  const signal = activeNote ? scrollSignals[activeNote.id] : undefined;
+  const signal = scrollSignal?.paneId === pane.id && scrollSignal.noteId === activeNote?.id ? scrollSignal : undefined;
   const titleFocusSignal = activeNote ? titleFocusSignals[activeNote.id] : undefined;
 
   const cycleTab = (e: React.KeyboardEvent<HTMLDivElement>) => {
@@ -247,6 +248,7 @@ function PaneCell({ pane, paneIdx, props }: PaneCellProps) {
             note={activeNote}
             onChange={(u) => onUpdateNote(activeNote.id, u)}
             scrollSignal={signal}
+            onScrollHandled={props.onScrollHandled}
             focusTitleSignal={titleFocusSignal}
             bodyOverride={bodyOverride}
           />

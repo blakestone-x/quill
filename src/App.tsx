@@ -57,7 +57,7 @@ export default function App() {
   const [loaded, setLoaded] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const nextScrollToken = useRef(0);
-  const [scrollSignals, setScrollSignals] = useState<Record<string, ScrollSignal>>({});
+  const [scrollSignal, setScrollSignal] = useState<(ScrollSignal & { paneId: string; noteId: string }) | undefined>();
   const [titleFocusSignals, setTitleFocusSignals] = useState<Record<string, number>>({});
   const [agentHistory, setAgentHistory] = useState<Record<string, ChatMessage[]>>({});
   const [knowledgeBaseAvailable, setKnowledgeBaseAvailable] = useState(false);
@@ -615,28 +615,26 @@ export default function App() {
   const toggleAgent = useCallback(() => setAgentOpen((o) => !o), []);
 
   const jumpToHit = useCallback((noteId: string, field: ScrollSignal['field'], position: number) => {
-    setPanes((prev) => {
-      let found = false;
-      const next = prev.map((p) => {
-        if (p.noteIds.includes(noteId) && !found) {
-          found = true;
-          return { ...p, activeNoteId: noteId, mode: 'edit' as PaneMode };
-        }
-        return p;
-      });
-      if (!found && next[0]) {
-        next[0] = {
-          ...next[0],
-          noteIds: [...next[0].noteIds, noteId],
-          activeNoteId: noteId,
-          mode: 'edit' as PaneMode
-        };
-      }
-      return next;
-    });
-    // One editor serves multiple tabs. Per-note counters can repeat the last
-    // token in that editor, and old requests shouldn't replay on a tab switch.
-    setScrollSignals({ [noteId]: { field, position, token: ++nextScrollToken.current } });
+    const focused = shortcutPane();
+    const target = (focused?.noteIds.includes(noteId) ? focused : undefined)
+      ?? panes.find((p) => p.activeNoteId === noteId)
+      ?? panes.find((p) => p.noteIds.includes(noteId))
+      ?? focused
+      ?? panes[0];
+    if (!target) return;
+    setPanes((prev) => prev.map((p) => p.id === target.id ? {
+      ...p,
+      noteIds: p.noteIds.includes(noteId) ? p.noteIds : [...p.noteIds, noteId],
+      activeNoteId: noteId,
+      mode: 'edit'
+    } : p));
+    // Multiple panes can show the same note. Only the destination should
+    // switch modes, focus the matching field, or change its scroll/selection.
+    setScrollSignal({ paneId: target.id, noteId, field, position, token: ++nextScrollToken.current });
+  }, [panes, shortcutPane]);
+
+  const onScrollHandled = useCallback((token: number) => {
+    setScrollSignal((current) => current?.token === token ? undefined : current);
   }, []);
 
   const updateAgentMessages = useCallback(
@@ -785,7 +783,8 @@ export default function App() {
             onSetPaneMode={setPaneMode}
             onDropOnEdge={dropOnEdge}
             onSearch={() => setSearchOpen(true)}
-            scrollSignals={scrollSignals}
+            scrollSignal={scrollSignal}
+            onScrollHandled={onScrollHandled}
             titleFocusSignals={titleFocusSignals}
             knowledgeBaseAvailable={knowledgeBaseAvailable}
           />

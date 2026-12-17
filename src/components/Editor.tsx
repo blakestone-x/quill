@@ -15,6 +15,7 @@ interface Props {
   note: Note;
   onChange: (updates: Partial<Note>) => void;
   scrollSignal?: ScrollSignal;
+  onScrollHandled: (token: number) => void;
   bodyOverride?: React.ReactNode;
   focusTitleSignal?: number;
 }
@@ -23,6 +24,7 @@ export default function Editor({
   note,
   onChange,
   scrollSignal,
+  onScrollHandled,
   bodyOverride,
   focusTitleSignal
 }: Props) {
@@ -114,6 +116,7 @@ export default function Editor({
   useEffect(() => {
     if (!scrollSignal || scrollSignal.token === lastSignalToken.current) return;
     lastSignalToken.current = scrollSignal.token;
+    onScrollHandled(scrollSignal.token);
     if (scrollSignal.field === 'title') {
       const title = titleRef.current;
       title?.focus();
@@ -141,7 +144,7 @@ export default function Editor({
     } finally {
       probe.remove();
     }
-  }, [scrollSignal]);
+  }, [scrollSignal, onScrollHandled]);
 
   const handleKeyDown = useCallback(
     (e: React.KeyboardEvent<HTMLTextAreaElement>) => {

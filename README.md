@@ -17,7 +17,7 @@ A sharper notepad for Windows. Quill is a small Electron app for working on seve
 - **Agent panel.** Paste your Anthropic API key once, then ask about the active note; replies stream in token by token. The key is stored locally and requests go only to the Anthropic API. The only context sent is the active note and your conversation.
 - **Autosave.** Every keystroke, debounced, one Markdown file per note. Write failures surface as a toast instead of disappearing.
 - **Auto-update.** Packaged builds check GitHub releases, download in the background, and offer a one-click restart.
-- **Optional knowledge-base export.** Set `knowledgeBasePath` in `settings.json` to a folder containing a `memory/` directory and a title-bar menu appears for pushing or live-syncing notes into it as Markdown. Off by default.
+- **Optional knowledge-base export.** Set `knowledgeBasePath` in `settings.json` to a folder containing a `memory/` directory and a title-bar menu appears for pushing or live-syncing notes into it as Markdown. Off by default. Switching live-sync modes replaces the previous live export after the new one is written; one-time exports are kept.
 
 ## Keyboard
 

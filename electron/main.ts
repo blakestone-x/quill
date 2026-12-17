@@ -391,6 +391,15 @@ ipcMain.handle(
         ...(payload.frontmatter ?? {})
       };
       writeFileSync(filepath, buildMarkdown(front, payload.body));
+      // Only one live-sync mode is active per note. Retire the previous
+      // mode after its replacement is written, leaving one-shot exports alone.
+      const previous =
+        payload.kind === 'template' && payload.tier === 'procedural'
+          ? join(root, 'memory', 'working', `quill-live-${payload.noteId}.md`)
+          : payload.kind === 'session_log' && payload.tier === 'working'
+            ? join(root, 'memory', 'procedural', `quill-template-${payload.noteId}.md`)
+            : null;
+      if (previous && existsSync(previous)) unlinkSync(previous);
       return { ok: true, path: filepath };
     } catch (e) {
       return { ok: false, reason: e instanceof Error ? e.message : String(e) };

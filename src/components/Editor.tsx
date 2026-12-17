@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { isCompositionKey } from '../lib/keyboard';
 import clsx from 'clsx';
 import type { Note, ScrollSignal } from '../types';
@@ -146,6 +147,15 @@ export default function Editor({
     (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
       if (isCompositionKey(e.nativeEvent)) return;
 
+      // Commit the controlled value before moving the caret. Waiting for
+      // the next frame can send fast follow-up input to the end of the
+      // note or steal focus back after the user has moved on.
+      const applyEdit = (content: string, cursor: number) => {
+        const editor = e.currentTarget;
+        flushSync(() => onChange({ content }));
+        editor.setSelectionRange(cursor, cursor);
+      };
+
       // Ctrl+Z within 5s of an autocorrect → undo just the correction.
       if (
         (e.ctrlKey || e.metaKey) &&
@@ -160,10 +170,7 @@ export default function Editor({
         if (!undo) return;
 
         e.preventDefault();
-        onChange({ content: undo.newText });
-        requestAnimationFrame(() => {
-          textareaRef.current?.setSelectionRange(undo.newCursor, undo.newCursor);
-        });
+        applyEdit(undo.newText, undo.newCursor);
         return;
       }
 
@@ -182,16 +189,7 @@ export default function Editor({
         const before = ta.value.slice(0, cursor);
         const after = ta.value.slice(cursor);
         const insertion = `= ${result}`;
-        const newValue = before + insertion + after;
-        onChange({ content: newValue });
-        const newCursor = cursor + insertion.length;
-        requestAnimationFrame(() => {
-          if (textareaRef.current) {
-            textareaRef.current.selectionStart = newCursor;
-            textareaRef.current.selectionEnd = newCursor;
-            textareaRef.current.focus();
-          }
-        });
+        applyEdit(before + insertion + after, cursor + insertion.length);
         setFlash(true);
         return;
       }
@@ -213,15 +211,7 @@ export default function Editor({
           correction.newText.slice(0, correction.newCursor) +
           inserted +
           correction.newText.slice(correction.newCursor);
-        onChange({ content: next });
-        const finalCursor = correction.newCursor + inserted.length;
-        requestAnimationFrame(() => {
-          if (textareaRef.current) {
-            textareaRef.current.selectionStart = finalCursor;
-            textareaRef.current.selectionEnd = finalCursor;
-            textareaRef.current.focus();
-          }
-        });
+        applyEdit(next, correction.newCursor + inserted.length);
         lastCorrectionRef.current = {
           from: correction.from,
           to: correction.to,

@@ -399,10 +399,19 @@ ipcMain.handle(
           : payload.kind === 'session_log' && payload.tier === 'working'
             ? join(root, 'memory', 'procedural', `quill-template-${payload.noteId}.md`)
             : null;
-      if (previous && existsSync(previous)) unlinkSync(previous);
+      if (previous && existsSync(previous)) {
+        try {
+          unlinkSync(previous);
+        } catch (e) {
+          return {
+            ok: false,
+            reason: `New live export saved, but the previous live copy could not be removed: ${e instanceof Error ? e.message : String(e)}`
+          };
+        }
+      }
       return { ok: true, path: filepath };
     } catch (e) {
-      return { ok: false, reason: e instanceof Error ? e.message : String(e) };
+      return { ok: false, reason: `Could not write the live export: ${e instanceof Error ? e.message : String(e)}` };
     }
   }
 );

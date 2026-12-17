@@ -61,7 +61,7 @@ export default function App() {
   const [titleFocusSignals, setTitleFocusSignals] = useState<Record<string, number>>({});
   const [agentHistory, setAgentHistory] = useState<Record<string, ChatMessage[]>>({});
   const [knowledgeBaseAvailable, setKnowledgeBaseAvailable] = useState(false);
-  const [toast, setToast] = useState<string | null>(null);
+  const [toast, setToast] = useState<{ message: string; liveNoteId?: string } | null>(null);
 
   const loadedRef = useRef(false);
   const [focusedPaneId, setFocusedPaneId] = useState<string | null>(null);
@@ -162,9 +162,10 @@ export default function App() {
     return () => clearTimeout(t);
   }, [panes, layout, vRatio, hRatio, agentWidth]);
 
-  const flashToast = useCallback((msg: string) => {
-    setToast(msg);
-    setTimeout(() => setToast(null), 3500);
+  const flashToast = useCallback((message: string, liveNoteId?: string) => {
+    const next = { message, liveNoteId };
+    setToast(next);
+    setTimeout(() => setToast((current) => current === next ? null : current), 3500);
   }, []);
 
   const finish = useCallback(async (action: () => Promise<unknown>) => {
@@ -216,11 +217,20 @@ export default function App() {
       if (!note) return;
       if (!note.knowledgeBaseSync || note.knowledgeBaseSync === 'off') return;
       const history = agentHistoryRef.current[noteId] ?? [];
-      await pushNoteLive(note, history).catch((e) => console.error('live sync failed', e));
+      try {
+        const result = await pushNoteLive(note, history);
+        if (!result.ok) {
+          flashToast(`Knowledge base: ${result.reason ?? 'Could not sync the live export.'}`, noteId);
+        } else {
+          setToast((current) => current?.liveNoteId === noteId ? null : current);
+        }
+      } catch (error) {
+        flashToast(`Knowledge base: Could not sync the live export: ${String(error)}`, noteId);
+      }
       queue.delete(noteId);
     }, 1200);
     queue.set(noteId, timer);
-  }, []);
+  }, [flashToast]);
 
   const createNote = useCallback(
     (paneId?: string) => {
@@ -824,11 +834,13 @@ export default function App() {
         />
       )}
 
-      {toast && (
-        <div className="fixed bottom-4 right-4 z-50 px-4 py-2 bg-ink-800 border border-amber-500/50 rounded-md text-sm text-paper-100 shadow-2xl no-drag">
-          {toast}
-        </div>
-      )}
+      <div role="status" className="fixed bottom-4 right-4 z-50 no-drag">
+        {toast && (
+          <div className="px-4 py-2 bg-ink-800 border border-amber-500/50 rounded-md text-sm text-paper-100 shadow-2xl">
+            {toast.message}
+          </div>
+        )}
+      </div>
     </div>
   );
 }

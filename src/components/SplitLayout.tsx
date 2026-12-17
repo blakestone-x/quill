@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { isCompositionKey } from '../lib/keyboard';
 import TabBar from './TabBar';
 import Editor from './Editor';
 import MarkdownPreview from './MarkdownPreview';
@@ -178,6 +179,22 @@ function PaneCell({ pane, paneIdx, props }: PaneCellProps) {
   const signal = activeNote ? scrollSignals[activeNote.id] : undefined;
   const titleFocusSignal = activeNote ? titleFocusSignals[activeNote.id] : undefined;
 
+  const cycleTab = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    if (e.key !== 'Tab' || !e.ctrlKey || e.altKey || e.metaKey || e.defaultPrevented ||
+        isCompositionKey(e.nativeEvent) || paneNotes.length < 2) return;
+
+    // Follow the actual strip order (including pins) without changing stored order.
+    const tabs = Array.from(e.currentTarget.querySelectorAll<HTMLButtonElement>('button[data-tab-id]'));
+    const index = tabs.findIndex(tab => tab.dataset.tabId === activeNote?.id);
+    if (index < 0 || tabs.length !== paneNotes.length) return;
+    e.preventDefault();
+    if (e.repeat) return;
+    const next = tabs[(index + (e.shiftKey ? -1 : 1) + tabs.length) % tabs.length];
+    // Keep typing in the editor, but move keyboard focus along with a focused tab.
+    if (tabs.some(tab => tab === e.target)) next.focus();
+    if (next.dataset.tabId) onSelectNote(pane.id, next.dataset.tabId);
+  };
+
   const showStart =
     !!activeNote &&
     !activeNote.title.trim() &&
@@ -199,6 +216,7 @@ function PaneCell({ pane, paneIdx, props }: PaneCellProps) {
   return (
     <div
       className="flex flex-col h-full min-h-0 min-w-0"
+      onKeyDown={cycleTab}
       onFocusCapture={() => props.onActivatePane(pane.id)}
       onPointerDownCapture={() => props.onActivatePane(pane.id)}
     >

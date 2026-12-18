@@ -1,20 +1,21 @@
-import { useLayoutEffect, useMemo, useRef } from 'react';
+import { useLayoutEffect, useMemo } from 'react';
+import type { RefObject } from 'react';
 import { renderMarkdown } from '../lib/markdown';
 
 interface Props {
   noteId: string;
   content: string;
+  viewport: RefObject<HTMLDivElement>;
 }
 
-export default function MarkdownPreview({ noteId, content }: Props) {
+export default function MarkdownPreview({ noteId, content, viewport }: Props) {
   const html = useMemo(() => renderMarkdown(content), [content]);
-  const viewport = useRef<HTMLDivElement>(null);
 
   // Reset before paint only when this pane switches notes. Keeping the same
   // viewport element preserves keyboard focus and live-edit scroll position.
   useLayoutEffect(() => {
     if (viewport.current) viewport.current.scrollTop = 0;
-  }, [noteId]);
+  }, [noteId, viewport]);
 
   const handleClick = (e: React.MouseEvent<HTMLDivElement>) => {
     const target = e.target as HTMLElement;

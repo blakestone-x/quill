@@ -36,6 +36,9 @@ async function exercise() {
   const previews = () => all('[aria-label="Markdown preview"]');
   await waitFor(() => previews().length === 2 && all('textarea').length === 2);
   const [left, right] = previews();
+  if (previews().includes(document.activeElement)) {
+    throw new Error('Restoring a preview must not move keyboard focus into it');
+  }
   left.scrollTop = 300;
   right.scrollTop = 1800;
   if (left.scrollTop !== 300 || right.scrollTop !== 1800) throw new Error('Fixture must scroll');

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { isCompositionKey } from '../lib/keyboard';
 import TabBar from './TabBar';
 import Editor from './Editor';
@@ -173,6 +173,16 @@ function PaneCell({ pane, paneIdx, props }: PaneCellProps) {
     [props.panes, pane.id]
   );
   const paneMode: PaneMode = pane.mode ?? 'edit';
+  const previewViewport = useRef<HTMLDivElement>(null);
+  const previewFocusRequested = useRef(false);
+  // Only the explicit preview control moves focus. Restored previews and tab
+  // changes must leave focus where it already is.
+  useLayoutEffect(() => {
+    if (paneMode === 'preview' && previewFocusRequested.current) {
+      previewFocusRequested.current = false;
+      previewViewport.current?.focus({ preventScroll: true });
+    }
+  }, [paneMode]);
   const paneNotes = pane.noteIds
     .map((id) => notes.find((n) => n.id === id))
     .filter((n): n is Note => !!n);
@@ -211,7 +221,7 @@ function PaneCell({ pane, paneIdx, props }: PaneCellProps) {
       knowledgeBaseAvailable={knowledgeBaseAvailable}
     />
   ) : paneMode === 'preview' && activeNote ? (
-    <MarkdownPreview noteId={activeNote.id} content={activeNote.content} />
+    <MarkdownPreview noteId={activeNote.id} content={activeNote.content} viewport={previewViewport} />
   ) : undefined;
 
   return (
@@ -234,7 +244,11 @@ function PaneCell({ pane, paneIdx, props }: PaneCellProps) {
         onTogglePin={onTogglePinNote}
         onReorder={(from, to, side) => onReorderInPane(pane.id, from, to, side)}
         onMoveBetweenPanes={(payload, to, side) => onMoveBetweenPanes(payload, pane.id, to, side)}
-        onToggleMode={() => onSetPaneMode(pane.id, paneMode === 'edit' ? 'preview' : 'edit')}
+        onToggleMode={() => {
+          const nextMode = paneMode === 'edit' ? 'preview' : 'edit';
+          previewFocusRequested.current = nextMode === 'preview' && Boolean(activeNote) && !showStart;
+          onSetPaneMode(pane.id, nextMode);
+        }}
       />
       <PaneBody
         paneIdx={paneIdx}

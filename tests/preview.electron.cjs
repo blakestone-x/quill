@@ -4,6 +4,7 @@ const assert = require('node:assert/strict');
 
 async function exercise() {
   const get = (selector) => document.querySelector(selector);
+  const inPane = (selector, index) => document.querySelectorAll(selector)[index];
   async function waitFor(predicate) {
     for (let i = 0; i < 100; i++) {
       if (predicate()) return;
@@ -25,17 +26,22 @@ async function exercise() {
       get('[title^="Horizontal split"]').click();
       await waitFor(() => document.querySelectorAll('textarea').length === 2);
     }
-    const before = get('textarea');
+    const paneIndex = layout === 'single' ? 0 : 1;
+    const before = inPane('textarea', paneIndex);
     const start = source.indexOf('paragraph', layout === 'single' ? 660 : 940);
     before.focus();
     before.setSelectionRange(start, start + 9, 'backward');
     before.scrollTop = layout === 'single' ? 1810 : 2710;
     const top = before.scrollTop;
-    get('[title="Preview (markdown)"]').click();
+    const previewButton = inPane('[title="Preview (markdown)"]', paneIndex);
+    previewButton.focus();
+    previewButton.click();
     await waitFor(() => get('.markdown-body'));
     const article = get('.markdown-body');
     const preview = article.parentElement;
-    preview.focus({ preventScroll: true });
+    if (document.activeElement !== preview) {
+      throw new Error(`Entering preview left keyboard focus off the reading pane (${layout})`);
+    }
     preview.scrollTop = preview.scrollHeight;
     const pane = preview.parentElement.getBoundingClientRect();
     const last = article.lastElementChild.getBoundingClientRect();
@@ -46,7 +52,7 @@ async function exercise() {
     });
     get('[title="Edit"]').click();
     await waitFor(() => !get('.markdown-body'));
-    const after = get('textarea');
+    const after = inPane('textarea', paneIndex);
     if (after.value !== source) throw new Error('Preview changed the Markdown source');
     checks.at(-1).restored = {
       selection: after.selectionStart === start && after.selectionEnd === start + 9 &&

@@ -1,8 +1,15 @@
 import { app, BrowserWindow, globalShortcut, ipcMain, Menu, shell } from 'electron';
 import { autoUpdater } from 'electron-updater';
+import { randomUUID } from 'node:crypto';
 import {
+  accessSync,
+  closeSync,
+  constants,
   existsSync,
+  fchmodSync,
+  lstatSync,
   mkdirSync,
+  openSync,
   readFileSync,
   readdirSync,
   renameSync,
@@ -285,11 +292,39 @@ ipcMain.handle('notes:read', (_e, id: string) => {
   return readFileSync(p, 'utf-8');
 });
 
+function replaceNote(path: string, content: string) {
+  const prior = lstatSync(path, { throwIfNoEntry: false });
+  if (prior) {
+    if (!prior.isFile() || prior.nlink > 1) throw new Error('Cannot save a linked or non-regular note file');
+    // Atomic replacement still respects the existing file's write permissions.
+    accessSync(path, constants.W_OK);
+  }
+  const temporary = `${path}.${randomUUID()}.tmp`;
+  // Open exclusively; do not remove a temp entry we did not create.
+  const fd = openSync(temporary, 'wx', prior ? 0o600 : 0o666);
+  let replaced = false;
+  try {
+    try {
+      writeFileSync(fd, content, 'utf8');
+      if (prior && process.platform !== 'win32') fchmodSync(fd, prior.mode & 0o777);
+    } finally {
+      closeSync(fd);
+    }
+    // Only a fully written, closed file may replace the last saved note.
+    renameSync(temporary, path);
+    replaced = true;
+  } finally {
+    if (!replaced) {
+      try { unlinkSync(temporary); } catch { /* Keep the original save error. */ }
+    }
+  }
+}
+
 ipcMain.handle('notes:write', (_e, id: string, content: string) => {
   const p = notePath(id);
   if (!p) return false;
   mkdirSync(dirname(p), { recursive: true });
-  writeFileSync(p, content);
+  replaceNote(p, content);
   return true;
 });
 

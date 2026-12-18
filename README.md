@@ -15,7 +15,7 @@ A sharper notepad for Windows. Quill is a small Electron app for working on seve
 - **Markdown preview.** Toggle any pane between edit and rendered view. Output is sanitized with DOMPurify before rendering.
 - **Search.** `Ctrl+F` searches all notes and agent conversations together and jumps to the match.
 - **Agent panel.** Paste your Anthropic API key once, then ask about the active note; replies stream in token by token. The key is stored locally and requests go only to the Anthropic API. The only context sent is the active note and your conversation.
-- **Autosave.** Every keystroke, debounced, one Markdown file per note. Write failures surface as a toast instead of disappearing.
+- **Autosave.** Every keystroke, debounced, one Markdown file per note. An edit replaces the last saved Markdown only after the new file has been written. If saving fails, Quill keeps the last saved file and shows a toast; fix the write problem and retry closing while the editor still has your edit. Quill refuses to save symbolic links, hard-linked notes, and non-regular files.
 - **Auto-update.** Packaged builds check GitHub releases, download in the background, and offer a one-click restart.
 - **Optional knowledge-base export.** Set `knowledgeBasePath` in `settings.json` to a folder containing a `memory/` directory and a title-bar menu appears for pushing or live-syncing notes into it as Markdown. Off by default. Switching live-sync modes replaces the previous live export after the new one is written; one-time exports are kept.
 

@@ -72,7 +72,11 @@ Delete the folder to reset the app. Versions before 1.0 used a single `quill-dat
 
 ## Privacy
 
-Notes stay on your machine. Three things touch the network: agent requests (the active note plus your question, sent to the Anthropic API under your key), the auto-update check against GitHub releases in packaged builds, and the UI fonts (Inter, JetBrains Mono) fetched from Google Fonts at launch. Offline, the app falls back to system fonts and everything else works.
+The editor uses installed fonts and does not download UI fonts. The optional
+agent sends the active note and conversation to Anthropic under your key.
+Packaged builds check GitHub for updates. Previewing Markdown can fetch
+images linked in the note; opening an external link uses your browser.
+The editor and built-in tools otherwise work offline.
 
 ## Status
 

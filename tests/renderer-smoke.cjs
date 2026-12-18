@@ -24,8 +24,12 @@ module.exports = function run(entry, exercise, check, beforeLoad) {
   if (!app.commandLine.hasSwitch('user-data-dir')) throw new Error('Run this smoke test with Node');
 
   app.whenReady().then(async () => {
+    const blockedRequests = [];
     session.defaultSession.webRequest.onBeforeRequest({ urls: ['http://*/*', 'https://*/*'] },
-      (_, done) => done({ cancel: true }));
+      ({ url }, done) => {
+        blockedRequests.push(url);
+        done({ cancel: true });
+      });
     const win = new BrowserWindow({ show: false, webPreferences: { offscreen: true } });
     if (beforeLoad) {
       // Initialize the page target before installing a fixture for the next navigation.
@@ -37,7 +41,7 @@ module.exports = function run(entry, exercise, check, beforeLoad) {
     }
     await win.loadFile(resolve(__dirname, '../out/renderer/index.html'));
     const result = await win.webContents.executeJavaScript(`(${exercise})()`);
-    check(result);
+    check(result, blockedRequests);
     app.exit(0);
   }).catch(error => { console.error(error); app.exit(1); });
 };

@@ -9,8 +9,8 @@ import type { Plugin } from 'vite';
 const CSP = [
   "default-src 'self'",
   "script-src 'self'",
-  "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
-  "font-src https://fonts.gstatic.com",
+  "style-src 'self' 'unsafe-inline'",
+  "font-src 'none'",
   "img-src 'self' data: https:",
   "connect-src https://api.anthropic.com",
   "object-src 'none'",

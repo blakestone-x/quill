@@ -19,6 +19,7 @@ import type { Layout } from '../types';
 interface Props {
   pinned: boolean;
   onTogglePin: () => void;
+  onClose: () => void;
   layout: Layout;
   onToggleLayout: (target: Layout) => void;
   agentOpen: boolean;
@@ -34,6 +35,7 @@ interface Props {
 export default function TitleBar({
   pinned,
   onTogglePin,
+  onClose,
   layout,
   onToggleLayout,
   agentOpen,
@@ -205,7 +207,7 @@ export default function TitleBar({
         <WindowButton onClick={() => window.quill.maximizeToggle()} title="Maximize">
           <Square size={11} />
         </WindowButton>
-        <WindowButton onClick={() => window.quill.close()} title="Close" danger>
+        <WindowButton onClick={onClose} title="Close" danger>
           <X size={14} />
         </WindowButton>
       </div>

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { isCompositionKey } from './lib/keyboard';
 import { nanoid } from 'nanoid';
 import TitleBar from './components/TitleBar';
@@ -63,7 +63,6 @@ export default function App() {
   const [knowledgeBaseAvailable, setKnowledgeBaseAvailable] = useState(false);
   const [toast, setToast] = useState<{ message: string; liveNoteId?: string } | null>(null);
 
-  const loadedRef = useRef(false);
   const [focusedPaneId, setFocusedPaneId] = useState<string | null>(null);
   const layoutRef = useRef(layout);
   const notesRef = useRef(notes);
@@ -146,27 +145,24 @@ export default function App() {
       if (typeof savedAgentWidth === 'number') setAgentWidth(savedAgentWidth);
       setPinned(pinState);
       setLoaded(true);
-      loadedRef.current = true;
     })();
   }, []);
-
-  useEffect(() => {
-    if (!loadedRef.current) return;
-    const t = setTimeout(() => {
-      window.quill.setStore('panes', panes);
-      window.quill.setStore('layout', layout);
-      window.quill.setStore('vRatio', vRatio);
-      window.quill.setStore('hRatio', hRatio);
-      window.quill.setStore('agentWidth', agentWidth);
-    }, 250);
-    return () => clearTimeout(t);
-  }, [panes, layout, vRatio, hRatio, agentWidth]);
 
   const flashToast = useCallback((message: string, liveNoteId?: string) => {
     const next = { message, liveNoteId };
     setToast(next);
     setTimeout(() => setToast((current) => current === next ? null : current), 3500);
   }, []);
+
+  useLayoutEffect(() => {
+    if (!loaded) return;
+    // Queue workspace state before another UI action can close the window.
+    // The same flush used for note writes can then drain it on close.
+    autosave.queue('workspace:settings', 250, async () => {
+      await Promise.all(Object.entries({ panes, layout, vRatio, hRatio, agentWidth })
+        .map(([key, value]) => window.quill.setStore(key, value)));
+    }, (error) => flashToast(`Could not save workspace: ${String(error)}`));
+  }, [loaded, panes, layout, vRatio, hRatio, agentWidth, autosave, flashToast]);
 
   const finish = useCallback(async (action: () => Promise<unknown>) => {
     if (closing.current) return;
@@ -772,6 +768,7 @@ export default function App() {
       <TitleBar
         pinned={pinned}
         onTogglePin={togglePin}
+        onClose={() => void finish(() => window.quill.close())}
         layout={layout}
         onToggleLayout={toggleLayout}
         agentOpen={agentOpen}

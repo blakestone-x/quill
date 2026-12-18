@@ -54,15 +54,20 @@ function loadSettings(): Settings {
 }
 
 let saveTimer: NodeJS.Timeout | null = null;
+function flushSettings() {
+  if (!saveTimer) return;
+  clearTimeout(saveTimer);
+  saveTimer = null;
+  try {
+    writeFileSync(settingsPath, JSON.stringify(settings, null, 2));
+  } catch (e) {
+    console.error('Failed to save settings:', e);
+  }
+}
+
 function queueSaveSettings() {
   if (saveTimer) clearTimeout(saveTimer);
-  saveTimer = setTimeout(() => {
-    try {
-      writeFileSync(settingsPath, JSON.stringify(settings, null, 2));
-    } catch (e) {
-      console.error('Failed to save settings:', e);
-    }
-  }, 200);
+  saveTimer = setTimeout(flushSettings, 200);
 }
 
 function safeId(id: string): string {
@@ -194,6 +199,10 @@ function createWindow() {
     settings.windowBounds = mainWindow.getBounds();
     queueSaveSettings();
   });
+
+  // Renderer autosaves have reached main by here. Do not let quitting
+  // discard the pending disk write, including on platforms that stay open.
+  mainWindow.on('closed', flushSettings);
 
   mainWindow.webContents.setWindowOpenHandler(({ url }) => {
     shell.openExternal(url);

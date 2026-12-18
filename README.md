@@ -68,6 +68,10 @@ Everything lives in `%APPDATA%\Quill`:
 - `agent-log/<id>.md`: the agent conversation for each note, timestamped per message.
 - `settings.json`: window bounds, layout, and the Anthropic API key. The key is stored in plaintext, so treat the folder as sensitive.
 
+If a saved note cannot be read on startup, Quill shows a recovery screen
+instead of opening an empty workspace. Check that the data folder and note
+files are available, then choose **Retry** to reopen the saved workspace.
+
 Delete the folder to reset the app. Versions before 1.0 used a single `quill-data.json`; it migrates automatically on first launch.
 
 ## Privacy

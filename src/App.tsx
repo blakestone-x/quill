@@ -55,6 +55,8 @@ export default function App() {
   const [agentOpen, setAgentOpen] = useState(false);
   const [agentWidth, setAgentWidth] = useState(340);
   const [loaded, setLoaded] = useState(false);
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [loadAttempt, setLoadAttempt] = useState(0);
   const [searchOpen, setSearchOpen] = useState(false);
   const nextScrollToken = useRef(0);
   const [scrollSignal, setScrollSignal] = useState<(ScrollSignal & { paneId: string; noteId: string }) | undefined>();
@@ -82,14 +84,14 @@ export default function App() {
   }, [agentHistory]);
 
   useEffect(() => {
-    (async () => {
+    let current = true;
+    const initialize = async () => {
       const [settings, pinState, kbAvail] = await Promise.all([
         window.quill.allSettings(),
         window.quill.isAlwaysOnTop(),
         window.quill.knowledgeBaseAvailable()
       ]);
-      setKnowledgeBaseAvailable(kbAvail);
-
+      if (!current) return;
       const loadedNotes = await storage.loadAllNotes();
       const loadedAgentHistory: Record<string, ChatMessage[]> = {};
       for (const n of loadedNotes) {
@@ -97,6 +99,7 @@ export default function App() {
         if (log.length > 0) loadedAgentHistory[n.id] = log;
       }
 
+      if (!current) return;
       let initialNotes = loadedNotes;
       let initialPanes: Pane[] = [];
 
@@ -134,8 +137,10 @@ export default function App() {
         ];
       }
 
+      if (!current) return;
       const resolvedLayout = migrateLayout(savedLayout, savedSplit, initialPanes.length);
 
+      setKnowledgeBaseAvailable(kbAvail);
       setNotes(initialNotes);
       setPanes(initialPanes);
       setAgentHistory(loadedAgentHistory);
@@ -145,8 +150,12 @@ export default function App() {
       if (typeof savedAgentWidth === 'number') setAgentWidth(savedAgentWidth);
       setPinned(pinState);
       setLoaded(true);
-    })();
-  }, []);
+    };
+    void initialize().catch(() => {
+      if (current) setLoadFailed(true);
+    });
+    return () => { current = false; };
+  }, [loadAttempt]);
 
   const flashToast = useCallback((message: string, liveNoteId?: string) => {
     const next = { message, liveNoteId };
@@ -689,7 +698,9 @@ export default function App() {
     flashToast(result.ok ? `Saved template to procedural tier` : `Save failed: ${result.reason}`);
   }, [activeNote, flashToast]);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
+    // Shortcuts should be available as soon as the loaded editor is visible.
+    if (!loaded) return;
     const onKey = (e: KeyboardEvent) => {
       if (isCompositionKey(e)) return;
       if (!(e.ctrlKey || e.metaKey)) return;
@@ -735,7 +746,7 @@ export default function App() {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [createNote, shortcutPane, deleteFromPane, searchOpen, togglePin, toggleAgent, toggleLayout]);
+  }, [loaded, createNote, shortcutPane, deleteFromPane, searchOpen, togglePin, toggleAgent, toggleLayout]);
 
   useEffect(() => {
     if (!agentOpen || agentHit?.noteId !== activeNote?.id) setAgentHit(null);
@@ -757,7 +768,30 @@ export default function App() {
   if (!loaded) {
     return (
       <div className="h-screen w-screen flex items-center justify-center bg-ink-900 text-paper-200 text-sm font-mono">
-        loading notes…
+        {loadFailed ? (
+          <div className="max-w-md px-6 text-center">
+            <div role="alert">
+              <p className="font-bold">Could not load notes</p>
+              <p className="mt-2">Check that your Quill data folder is available and readable, then retry.</p>
+            </div>
+            <div className="mt-4 flex justify-center gap-3">
+              <button
+                type="button"
+                className="rounded border border-amber-500/60 px-3 py-1.5 hover:bg-ink-800"
+                onClick={() => { setLoadFailed(false); setLoadAttempt((attempt) => attempt + 1); }}
+              >
+                Retry
+              </button>
+              <button
+                type="button"
+                className="rounded border border-ink-700 px-3 py-1.5 hover:bg-ink-800"
+                onClick={() => void finish(() => window.quill.close())}
+              >
+                Close Quill
+              </button>
+            </div>
+          </div>
+        ) : 'loading notes…'}
       </div>
     );
   }

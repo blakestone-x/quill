@@ -76,3 +76,21 @@ test('Windows Markdown loads at editor offsets and keeps agent history searchabl
   const hits = searchEverything([note], { sample: log }, 'needle');
   assert.deepEqual(hits.map(h => [h.field, h.position]), [['content', 7], ['agent', 6]]);
 });
+
+
+test('a missing listed note cannot be mistaken for a fresh empty workspace', async (t) => {
+  const vite = await createServer({
+    configFile: false,
+    server: { middlewareMode: true, hmr: false, watch: null },
+    optimizeDeps: { noDiscovery: true }
+  });
+  t.after(() => vite.close());
+  const { loadAllNotes } = await vite.ssrLoadModule('/src/lib/storage.ts');
+  let ids = ['vanished'];
+  globalThis.window = { quill: { listNotes: async () => ids, readNote: async () => null } };
+  t.after(() => { delete globalThis.window; });
+
+  await assert.rejects(loadAllNotes(), /listed note could not be read/);
+  ids = [];
+  assert.deepEqual(await loadAllNotes(), []);
+});

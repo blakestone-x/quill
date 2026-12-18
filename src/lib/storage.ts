@@ -7,7 +7,9 @@ export async function loadAllNotes(): Promise<Note[]> {
   const notes: Note[] = [];
   for (const id of ids) {
     const note = await readNote(id);
-    if (note) notes.push(note);
+    // A listed note that cannot be opened is not an empty workspace.
+    if (!note) throw new Error('A listed note could not be read');
+    notes.push(note);
   }
   notes.sort((a, b) => b.updatedAt - a.updatedAt);
   return notes;

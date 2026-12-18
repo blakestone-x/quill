@@ -17,7 +17,8 @@ interface Props {
   scrollSignal?: ScrollSignal;
   onScrollHandled: (token: number) => void;
   bodyOverride?: React.ReactNode;
-  focusTitleSignal?: number;
+  focusTitleSignal?: string;
+  onTitleFocusHandled: (noteId: string) => void;
 }
 
 export default function Editor({
@@ -26,7 +27,8 @@ export default function Editor({
   scrollSignal,
   onScrollHandled,
   bodyOverride,
-  focusTitleSignal
+  focusTitleSignal,
+  onTitleFocusHandled
 }: Props) {
   const counts = useMemo(() => {
     if (bodyOverride) return null;
@@ -75,7 +77,6 @@ export default function Editor({
   const titleRef = useRef<HTMLInputElement>(null);
   const [flash, setFlash] = useState(false);
   const lastSignalToken = useRef<number | undefined>(undefined);
-  const lastFocusToken = useRef<number | undefined>(undefined);
   const lastNoteIdRef = useRef(note.id);
   const lastCorrectionRef = useRef<CorrectionUndo | null>(null);
 
@@ -96,22 +97,19 @@ export default function Editor({
   useEffect(() => {
     if (lastNoteIdRef.current === note.id) return;
     lastNoteIdRef.current = note.id;
-    if (!note.title && !note.content) {
+    if (!focusTitleSignal && !note.title && !note.content) {
       requestAnimationFrame(() => titleRef.current?.focus());
     }
-  }, [note.id, note.title, note.content]);
+  }, [note.id, note.title, note.content, focusTitleSignal]);
 
-  // Explicit focus-title request (from double-click on tab, etc.)
+  // Creation supplies one explicit request; an already-saved blank note
+  // shown on first mount must not steal focus from another pane.
   useEffect(() => {
-    if (focusTitleSignal === undefined) return;
-    if (focusTitleSignal === lastFocusToken.current) return;
-    lastFocusToken.current = focusTitleSignal;
-    const el = titleRef.current;
-    if (el) {
-      el.focus();
-      el.select();
-    }
-  }, [focusTitleSignal]);
+    if (!focusTitleSignal || !titleRef.current) return;
+    titleRef.current.focus();
+    titleRef.current.select();
+    onTitleFocusHandled(focusTitleSignal);
+  }, [focusTitleSignal, onTitleFocusHandled]);
 
   useEffect(() => {
     if (!scrollSignal || scrollSignal.token === lastSignalToken.current) return;

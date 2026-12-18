@@ -58,7 +58,7 @@ export default function App() {
   const [searchOpen, setSearchOpen] = useState(false);
   const nextScrollToken = useRef(0);
   const [scrollSignal, setScrollSignal] = useState<(ScrollSignal & { paneId: string; noteId: string }) | undefined>();
-  const [titleFocusSignals, setTitleFocusSignals] = useState<Record<string, number>>({});
+  const [titleFocusRequest, setTitleFocusRequest] = useState<{ paneId: string; noteId: string }>();
   const [agentHistory, setAgentHistory] = useState<Record<string, ChatMessage[]>>({});
   const [knowledgeBaseAvailable, setKnowledgeBaseAvailable] = useState(false);
   const [toast, setToast] = useState<{ message: string; liveNoteId?: string } | null>(null);
@@ -246,20 +246,25 @@ export default function App() {
         queueWriteNote(note);
         return [...prev, note];
       });
+      const targetId = paneId ?? panes[0]?.id ?? nanoid();
       setPanes((prev) => {
         if (prev.length === 0) {
-          return [{ id: nanoid(), noteIds: [note.id], activeNoteId: note.id, mode: 'edit' }];
+          return [{ id: targetId, noteIds: [note.id], activeNoteId: note.id, mode: 'edit' }];
         }
-        const targetId = paneId ?? prev[0].id;
         return prev.map((p) =>
           p.id === targetId
             ? { ...p, noteIds: [...p.noteIds, note.id], activeNoteId: note.id, mode: 'edit' }
             : p
         );
       });
+      setTitleFocusRequest({ paneId: targetId, noteId: note.id });
     },
-    [queueWriteNote]
+    [panes, queueWriteNote]
   );
+
+  const onTitleFocusHandled = useCallback((noteId: string) => {
+    setTitleFocusRequest((current) => current?.noteId === noteId ? undefined : current);
+  }, []);
 
   const updateNote = useCallback(
     (id: string, updates: Partial<Note>) => {
@@ -710,7 +715,14 @@ export default function App() {
         if (!e.repeat) action();
       };
       switch (key) {
-        case 'n': return once(() => createNote(shortcutPane()?.id));
+        case 'n': return once(() => {
+          // A key from a pane should not depend on a prior focus event
+          // having reached React before the key press.
+          const pane = e.target instanceof Element
+            ? e.target.closest<HTMLElement>('[data-quill-pane]')?.dataset.quillPane
+            : undefined;
+          createNote(pane ?? shortcutPane()?.id);
+        });
         case 'w': return once(() => {
           const pane = shortcutPane();
           if (pane?.activeNoteId) {
@@ -795,7 +807,8 @@ export default function App() {
             onSearch={() => setSearchOpen(true)}
             scrollSignal={scrollSignal}
             onScrollHandled={onScrollHandled}
-            titleFocusSignals={titleFocusSignals}
+            titleFocusRequest={titleFocusRequest}
+            onTitleFocusHandled={onTitleFocusHandled}
             knowledgeBaseAvailable={knowledgeBaseAvailable}
           />
         </div>

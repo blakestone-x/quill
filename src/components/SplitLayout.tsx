@@ -46,7 +46,8 @@ interface Props {
   onSearch: () => void;
   scrollSignal?: ScrollSignal & { paneId: string; noteId: string };
   onScrollHandled: (token: number) => void;
-  titleFocusSignals: Record<string, number>;
+  titleFocusRequest?: { paneId: string; noteId: string };
+  onTitleFocusHandled: (noteId: string) => void;
   knowledgeBaseAvailable: boolean;
 }
 
@@ -153,7 +154,7 @@ function PaneCell({ pane, paneIdx, props }: PaneCellProps) {
     layout,
     notes,
     scrollSignal,
-    titleFocusSignals,
+    titleFocusRequest,
     onSelectNote,
     onCreateNote,
     onDeleteNote,
@@ -188,7 +189,9 @@ function PaneCell({ pane, paneIdx, props }: PaneCellProps) {
     .filter((n): n is Note => !!n);
   const activeNote = paneNotes.find((n) => n.id === pane.activeNoteId) ?? paneNotes[0] ?? null;
   const signal = scrollSignal?.paneId === pane.id && scrollSignal.noteId === activeNote?.id ? scrollSignal : undefined;
-  const titleFocusSignal = activeNote ? titleFocusSignals[activeNote.id] : undefined;
+  const titleFocusSignal = titleFocusRequest?.paneId === pane.id && titleFocusRequest.noteId === activeNote?.id
+    ? titleFocusRequest.noteId
+    : undefined;
 
   const cycleTab = (e: React.KeyboardEvent<HTMLDivElement>) => {
     if (e.key !== 'Tab' || !e.ctrlKey || e.altKey || e.metaKey || e.defaultPrevented ||
@@ -227,6 +230,7 @@ function PaneCell({ pane, paneIdx, props }: PaneCellProps) {
   return (
     <div
       className="flex flex-col h-full min-h-0 min-w-0"
+      data-quill-pane={pane.id}
       onKeyDown={cycleTab}
       onFocusCapture={() => props.onActivatePane(pane.id)}
       onPointerDownCapture={() => props.onActivatePane(pane.id)}
@@ -264,6 +268,7 @@ function PaneCell({ pane, paneIdx, props }: PaneCellProps) {
             scrollSignal={signal}
             onScrollHandled={props.onScrollHandled}
             focusTitleSignal={titleFocusSignal}
+            onTitleFocusHandled={props.onTitleFocusHandled}
             bodyOverride={bodyOverride}
           />
         ) : (

@@ -6,21 +6,30 @@ export interface ParsedMarkdown {
   body: string;
 }
 
+const FLAT_KEY_VALUE = /^([\w-]+):\s*(.*)$/;
+
 export function parseMarkdown(text: string): ParsedMarkdown {
   // Match textarea offsets and agent heading boundaries even after a Windows
   // editor rewrites the file. Normalize before consuming the closing newline.
   text = text.replace(/\r\n?/g, '\n');
-  if (!text.startsWith('---')) return { meta: {}, body: text };
-  const nl = text.indexOf('\n');
-  if (nl === -1) return { meta: {}, body: text };
-  const endMarker = text.indexOf('\n---', nl);
-  if (endMarker === -1) return { meta: {}, body: text };
-  const yamlBlock = text.slice(nl + 1, endMarker);
-  // Advance past the closing --- line + its newline
-  let bodyStart = endMarker + 4;
-  if (text[bodyStart] === '\n') bodyStart += 1;
-  const body = text.slice(bodyStart);
-  return { meta: parseFlatYaml(yamlBlock), body };
+  if (!text.startsWith('---\n')) return { meta: {}, body: text };
+  const afterOpening = text.slice(4);
+  const closing = /(?:^|\n)---(?:\n|$)/.exec(afterOpening);
+  if (!closing) return { meta: {}, body: text };
+  const yamlBlock = afterOpening.slice(0, closing.index);
+  // Two thematic breaks can enclose ordinary Markdown. If the block isn't
+  // the flat metadata format we can read and write, keep the text intact.
+  const lines = yamlBlock.split('\n');
+  if (lines.some((line) =>
+    line.trim() && !line.trimStart().startsWith('#') && !FLAT_KEY_VALUE.test(line)
+  )) return { meta: {}, body: text };
+  const meta = parseFlatYaml(yamlBlock);
+  // Empty blocks and Markdown headings also look like YAML comments.
+  if (!Object.keys(meta).length) return { meta: {}, body: text };
+  return {
+    meta,
+    body: afterOpening.slice(closing.index + closing[0].length)
+  };
 }
 
 export function buildMarkdown(meta: Record<string, unknown>, body: string): string {
@@ -38,7 +47,7 @@ function parseFlatYaml(yaml: string): Record<string, unknown> {
   for (const rawLine of yaml.split('\n')) {
     const line = rawLine.trimEnd();
     if (!line || line.startsWith('#')) continue;
-    const m = line.match(/^([\w-]+):\s*(.*)$/);
+    const m = line.match(FLAT_KEY_VALUE);
     if (!m) continue;
     out[m[1]] = parseValue(m[2]);
   }

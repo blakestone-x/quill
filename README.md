@@ -66,6 +66,7 @@ Everything lives in `%APPDATA%\Quill`:
 
 - `notes/<id>.md`: one Markdown file per note, with YAML frontmatter (title, timestamps, color).
 - `agent-log/<id>.md`: the agent conversation for each note, timestamped per message.
+  New saves escape message lines that look like transcript headings so they reopen as literal text. Legacy logs are read as before and use the new format the next time Quill saves them.
 - `settings.json`: window bounds, layout, and the Anthropic API key. The key is stored in plaintext, so treat the folder as sensitive.
 
 If a saved note cannot be read on startup, Quill shows a recovery screen

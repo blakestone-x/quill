@@ -68,8 +68,8 @@ export async function deleteNote(id: string): Promise<void> {
 export async function readAgentLog(noteId: string): Promise<ChatMessage[]> {
   const raw = await window.quill.readAgentLog(noteId);
   if (!raw) return [];
-  const { body } = parseMarkdown(raw);
-  return parseAgentLog(body);
+  const { meta, body } = parseMarkdown(raw);
+  return parseAgentLog(body, meta.agent_log_format === ESCAPED_AGENT_LOG);
 }
 
 export async function writeAgentLog(
@@ -82,6 +82,7 @@ export async function writeAgentLog(
     note_title: noteTitle,
     source: 'quill',
     kind: 'agent_log',
+    agent_log_format: ESCAPED_AGENT_LOG,
     updated: new Date().toISOString()
   };
   const body = serializeAgentLog(messages);
@@ -90,9 +91,14 @@ export async function writeAgentLog(
   }
 }
 
+const ESCAPED_AGENT_LOG = 'escaped-markdown-v1';
 const MSG_HEADING = /^## (.+?) — (user|agent)(?:\s*\(([^)]+)\))?$/;
 
-export function parseAgentLog(body: string): ChatMessage[] {
+function needsHeadingEscape(line: string): boolean {
+  return line.startsWith('\\') || MSG_HEADING.test(line);
+}
+
+export function parseAgentLog(body: string, escaped = false): ChatMessage[] {
   const lines = body.split('\n');
   const messages: ChatMessage[] = [];
   let current: { role: 'user' | 'assistant'; content: string[]; ts?: number } | null = null;
@@ -107,7 +113,10 @@ export function parseAgentLog(body: string): ChatMessage[] {
         ts: isNaN(parsed) ? undefined : parsed
       };
     } else if (current) {
-      current.content.push(line);
+      // Only versioned logs interpret a backslash as framing.
+      const bodyLine = escaped && line.startsWith('\\') && needsHeadingEscape(line.slice(1))
+        ? line.slice(1) : line;
+      current.content.push(bodyLine);
     }
   }
   if (current) messages.push(finishMessage(current));
@@ -129,7 +138,9 @@ export function serializeAgentLog(messages: ChatMessage[]): string {
     // the message was sent, not when the log was last rewritten.
     const stamp = new Date(m.ts ?? Date.now()).toISOString();
     const header = m.role === 'user' ? `## ${stamp} — user` : `## ${stamp} — agent`;
-    parts.push(header, '', m.content, '');
+    const content = m.content.replace(/\r\n?/g, '\n').split('\n')
+      .map(line => needsHeadingEscape(line) ? '\\' + line : line).join('\n');
+    parts.push(header, '', content, '');
   }
   return parts.join('\n');
 }

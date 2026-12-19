@@ -67,7 +67,8 @@ Everything lives in `%APPDATA%\Quill`:
 - `notes/<id>.md`: one UTF-8 Markdown file per note, with optional UTF-8 BOM
   and YAML frontmatter (title, timestamps, color). If a note has invalid UTF-8,
   Quill leaves the original bytes alone; repair its encoding outside Quill,
-  then select **Retry**.
+  then select **Retry**. Edits preserve unrecognized flat frontmatter fields
+  (their source lines and relative order) in the local note.
 - `agent-log/<id>.md`: the agent conversation for each note, timestamped per message.
   New saves escape message lines that look like transcript headings so they reopen as literal text. Legacy logs are read as before and use the new format the next time Quill saves them.
 - `settings.json`: window bounds, layout, and the Anthropic API key. The key is stored in plaintext, so treat the folder as sensitive.

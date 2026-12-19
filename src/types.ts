@@ -9,6 +9,8 @@ export interface Note {
   kind?: 'note' | 'template';
   tags?: string[];
   knowledgeBaseSync?: 'off' | 'session' | 'template';
+  /** Unowned flat metadata lines, retained only when saving this local note. */
+  extraFlatFields?: string[];
 }
 
 export interface Pane {

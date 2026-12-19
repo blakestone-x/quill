@@ -1,9 +1,10 @@
 // Minimal YAML frontmatter parser/stringifier.
-// Only supports the keys Quill writes — flat keys with scalar or array values.
+// Recognizes flat keys with scalar or array values; not a general YAML parser.
 
 export interface ParsedMarkdown {
   meta: Record<string, unknown>;
   body: string;
+  flatFields?: { key: string; line: string }[];
 }
 
 const FLAT_KEY_VALUE = /^([\w-]+):\s*(.*)$/;
@@ -28,16 +29,21 @@ export function parseMarkdown(text: string): ParsedMarkdown {
   if (!Object.keys(meta).length) return { meta: {}, body: text };
   return {
     meta,
-    body: afterOpening.slice(closing.index + closing[0].length)
+    body: afterOpening.slice(closing.index + closing[0].length),
+    flatFields: lines.flatMap(line => {
+      const match = FLAT_KEY_VALUE.exec(line);
+      return match ? [{ key: match[1], line }] : [];
+    })
   };
 }
 
-export function buildMarkdown(meta: Record<string, unknown>, body: string): string {
+export function buildMarkdown(meta: Record<string, unknown>, body: string, extraFlatFields: readonly string[] = []): string {
   const lines = ['---'];
   for (const [k, v] of Object.entries(meta)) {
     if (v === undefined || v === null) continue;
     lines.push(`${k}: ${yamlValue(v)}`);
   }
+  for (const line of extraFlatFields) lines.push(line);
   lines.push('---', '');
   return lines.join('\n') + body;
 }

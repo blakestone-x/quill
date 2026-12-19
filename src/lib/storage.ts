@@ -18,11 +18,13 @@ export async function loadAllNotes(): Promise<Note[]> {
 export async function readNote(id: string): Promise<Note | null> {
   const raw = await window.quill.readNote(id);
   if (raw === null) return null;
-  const { meta, body } = parseMarkdown(raw);
+  const { meta, body, flatFields } = parseMarkdown(raw);
   const created = toMillis(meta['created']);
   const updated = toMillis(meta['updated']);
+  const extraFlatFields = flatFields?.filter(({ key }) => !OWNED_NOTE_FIELDS.has(key)).map(({ line }) => line);
   return {
     id,
+    ...(extraFlatFields?.length ? { extraFlatFields } : {}),
     title: String(meta['title'] ?? 'Untitled'),
     content: body,
     createdAt: created,
@@ -37,6 +39,10 @@ export async function readNote(id: string): Promise<Note | null> {
 
 // Legacy note meta key from v1, assembled at runtime. Read-only fallback; never written.
 const LEGACY_SYNC_META_KEY = ['carto', 'graph', '_sync'].join('');
+const OWNED_NOTE_FIELDS = new Set([
+  'id', 'title', 'created', 'updated', 'kind', 'source', 'color',
+  'pinned', 'tags', 'kb_sync', LEGACY_SYNC_META_KEY
+]);
 
 function readSyncMode(meta: Record<string, unknown>): 'off' | 'session' | 'template' {
   const value = meta['kb_sync'] ?? meta[LEGACY_SYNC_META_KEY];
@@ -56,7 +62,7 @@ export async function writeNote(note: Note): Promise<void> {
   if (note.pinned) meta.pinned = true;
   if (note.tags && note.tags.length > 0) meta.tags = note.tags;
   if (note.knowledgeBaseSync && note.knowledgeBaseSync !== 'off') meta.kb_sync = note.knowledgeBaseSync;
-  if (!await window.quill.writeNote(note.id, buildMarkdown(meta, note.content))) {
+  if (!await window.quill.writeNote(note.id, buildMarkdown(meta, note.content, note.extraFlatFields))) {
     throw new Error('Note write rejected');
   }
 }

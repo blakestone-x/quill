@@ -1,6 +1,6 @@
 import { app, BrowserWindow, globalShortcut, ipcMain, Menu, shell } from 'electron';
 import { autoUpdater } from 'electron-updater';
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import {
   accessSync,
   closeSync,
@@ -27,6 +27,13 @@ autoUpdater.autoInstallOnAppQuit = true;
 
 const userDataDir = app.getPath('userData');
 const notesDir = join(userDataDir, 'notes');
+// Last exact on-disk bytes loaded or saved by this session, by note path.
+const noteRevisions = new Map<string, string>();
+
+function noteRevision(contents: Buffer | string): string {
+  return createHash('sha256').update(contents).digest('hex');
+}
+
 const agentLogDir = join(userDataDir, 'agent-log');
 const settingsPath = join(userDataDir, 'settings.json');
 const legacyDataPath = join(userDataDir, 'quill-data.json');
@@ -292,11 +299,14 @@ ipcMain.handle('notes:read', (_e, id: string) => {
   const bytes = readFileSync(p);
   // Do not let a replacement character from lossy decoding reach autosave.
   // TextDecoder accepts an optional UTF-8 BOM without making it note content.
+  let content: string;
   try {
-    return new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+    content = new TextDecoder('utf-8', { fatal: true }).decode(bytes);
   } catch {
     throw new Error('A note is not valid UTF-8');
   }
+  noteRevisions.set(p, noteRevision(bytes));
+  return content;
 });
 
 function replaceNote(path: string, content: string) {
@@ -306,6 +316,12 @@ function replaceNote(path: string, content: string) {
     // Atomic replacement still respects the existing file's write permissions.
     accessSync(path, constants.W_OK);
   }
+  const currentRevision = prior ? noteRevision(readFileSync(path)) : undefined;
+  if (currentRevision !== noteRevisions.get(path)) {
+    throw new Error('This note changed on disk. Quill did not save your edit; you can copy it from this window.');
+  }
+  // This detects a changed starting revision, not a lock against other writers
+  // between this check and the atomic replacement.
   const temporary = `${path}.${randomUUID()}.tmp`;
   // Open exclusively; do not remove a temp entry we did not create.
   const fd = openSync(temporary, 'wx', prior ? 0o600 : 0o666);
@@ -332,12 +348,14 @@ ipcMain.handle('notes:write', (_e, id: string, content: string) => {
   if (!p) return false;
   mkdirSync(dirname(p), { recursive: true });
   replaceNote(p, content);
+  noteRevisions.set(p, noteRevision(content));
   return true;
 });
 
 ipcMain.handle('notes:delete', (_e, id: string) => {
   const p = notePath(id);
   if (p && existsSync(p)) unlinkSync(p);
+  if (p) noteRevisions.delete(p);
   const ap = agentLogPath(id);
   if (ap && existsSync(ap)) unlinkSync(ap);
   return true;

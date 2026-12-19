@@ -289,7 +289,14 @@ ipcMain.handle('notes:list', () => {
 ipcMain.handle('notes:read', (_e, id: string) => {
   const p = notePath(id);
   if (!p || !existsSync(p)) return null;
-  return readFileSync(p, 'utf-8');
+  const bytes = readFileSync(p);
+  // Do not let a replacement character from lossy decoding reach autosave.
+  // TextDecoder accepts an optional UTF-8 BOM without making it note content.
+  try {
+    return new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+  } catch {
+    throw new Error('A note is not valid UTF-8');
+  }
 });
 
 function replaceNote(path: string, content: string) {

@@ -772,7 +772,7 @@ export default function App() {
           <div className="max-w-md px-6 text-center">
             <div role="alert">
               <p className="font-bold">Could not load notes</p>
-              <p className="mt-2">Check that your Quill data folder is available and readable, then retry.</p>
+              <p className="mt-2">Check that your Quill data folder is readable and its notes use valid UTF-8, then retry.</p>
             </div>
             <div className="mt-4 flex justify-center gap-3">
               <button

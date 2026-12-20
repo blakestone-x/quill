@@ -67,8 +67,8 @@ export async function writeNote(note: Note): Promise<void> {
   }
 }
 
-export async function deleteNote(id: string): Promise<void> {
-  await window.quill.deleteNote(id);
+export async function deleteNote(id: string): Promise<{ logCleanupFailed: boolean }> {
+  return window.quill.deleteNote(id);
 }
 
 export async function readAgentLog(noteId: string): Promise<ChatMessage[]> {

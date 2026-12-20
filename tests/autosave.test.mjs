@@ -84,3 +84,25 @@ test('deletion can wait out a running write without replaying a canceled revisio
   await closing;
   assert.deepEqual(events, ['saved', 'deleted']);
 });
+
+test('a held deletion keeps the latest draft dirty on refusal and makes an explicit discard safe', async () => {
+  const saves = new Autosave();
+  const files = [];
+  const queue = (key, version) => saves.queue(key, 0, async () => files.push(version), assert.fail);
+  queue('one', 'old draft');
+  const hold = saves.hold('one');
+  queue('one', 'latest draft');
+  const closing = saves.flush();
+  await new Promise(resolve => setTimeout(resolve, 5));
+  assert.deepEqual(files, []);
+  assert.equal(saves.dirty, true);
+  hold.finish(false);
+  await closing;
+  assert.deepEqual(files, ['latest draft']);
+  queue('new', 'never written');
+  const discard = saves.hold('new');
+  discard.finish(true);
+  await saves.flush();
+  assert.deepEqual(files, ['latest draft']);
+  assert.equal(saves.dirty, false);
+});

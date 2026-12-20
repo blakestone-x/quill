@@ -43,7 +43,7 @@ const api = {
   readNote: (id: string) => ipcRenderer.invoke('notes:read', id) as Promise<string | null>,
   writeNote: (id: string, content: string) =>
     ipcRenderer.invoke('notes:write', id, content) as Promise<boolean>,
-  deleteNote: (id: string) => ipcRenderer.invoke('notes:delete', id) as Promise<boolean>,
+  deleteNote: (id: string) => ipcRenderer.invoke('notes:delete', id) as Promise<{ logCleanupFailed: boolean }>,
 
   // agent log
   readAgentLog: (id: string) => ipcRenderer.invoke('agent-log:read', id) as Promise<string | null>,

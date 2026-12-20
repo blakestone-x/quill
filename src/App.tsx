@@ -71,6 +71,8 @@ export default function App() {
   const agentHistoryRef = useRef(agentHistory);
   const [autosave] = useState(() => new Autosave());
   const closing = useRef(false);
+  const deletingNotes = useRef(new Set<string>());
+  const deletedNotes = useRef(new Set<string>());
   const liveSyncQueueRef = useRef<Map<string, NodeJS.Timeout>>(new Map());
 
   useEffect(() => {
@@ -345,7 +347,28 @@ export default function App() {
     [activeNoteId, queueWriteNote, queueLiveSync, flashToast]
   );
 
-  const deleteNoteGlobal = useCallback((noteId: string) => {
+  const deleteNoteGlobal = useCallback(async (noteId: string) => {
+    if (deletingNotes.current.has(noteId)) return;
+    deletingNotes.current.add(noteId);
+    const held = [autosave.hold(noteId), autosave.hold(`log:${noteId}`)];
+    let removed = false;
+    let logCleanupFailed = false;
+    try {
+      await Promise.allSettled(held.map(item => item.running));
+      ({ logCleanupFailed } = await storage.deleteNote(noteId));
+      removed = true;
+      deletedNotes.current.add(noteId);
+    } catch (error) {
+      flashToast(`Delete failed: ${String(error)}`);
+    } finally {
+      for (const item of held) item.finish(removed);
+      deletingNotes.current.delete(noteId);
+    }
+    if (!removed) return;
+
+    const liveTimer = liveSyncQueueRef.current.get(noteId);
+    clearTimeout(liveTimer);
+    liveSyncQueueRef.current.delete(noteId);
     setNotes((prev) => {
       const next = prev.filter((n) => n.id !== noteId);
       setPanes((ps) => {
@@ -377,12 +400,7 @@ export default function App() {
       });
       return next;
     });
-    // Don't let a late write recreate either file after deletion.
-    const pending = Promise.allSettled([autosave.cancel(noteId), autosave.cancel(`log:${noteId}`)]);
-    autosave.queue(`delete:${noteId}`, 0, async () => {
-      await pending;
-      await storage.deleteNote(noteId);
-    }, (error) => flashToast(`Delete failed: ${String(error)}`));
+    if (logCleanupFailed) flashToast('Note deleted, but Quill could not remove its agent log.');
     unlinkLive(noteId).catch(() => undefined);
     setAgentHistory((prev) => {
       if (!prev[noteId]) return prev;
@@ -399,6 +417,10 @@ export default function App() {
         flashToast('Last tab kept open. To delete this note, use the × on its tab.');
         return;
       }
+      if (!existsElsewhere) {
+        void deleteNoteGlobal(noteId);
+        return;
+      }
       setPanes((prev) =>
         prev.map((p) => {
           if (p.id !== paneId) return p;
@@ -410,7 +432,6 @@ export default function App() {
           };
         })
       );
-      if (!existsElsewhere) deleteNoteGlobal(noteId);
     },
     [panes, deleteNoteGlobal, flashToast]
   );
@@ -660,11 +681,11 @@ export default function App() {
   const updateAgentMessages = useCallback(
     (noteId: string, updater: (prev: ChatMessage[]) => ChatMessage[]) => {
       setAgentHistory((prev) => {
-        const current = prev[noteId] ?? [];
-        const next = updater(current);
         const note = notesRef.current.find((n) => n.id === noteId);
-        queueWriteAgentLog(noteId, note?.title ?? 'Untitled', next);
-        if (note?.knowledgeBaseSync && note.knowledgeBaseSync !== 'off') queueLiveSync(noteId);
+        if (!note || deletedNotes.current.has(noteId)) return prev;
+        const next = updater(prev[noteId] ?? []);
+        queueWriteAgentLog(noteId, note.title, next);
+        if (note.knowledgeBaseSync && note.knowledgeBaseSync !== 'off') queueLiveSync(noteId);
         return { ...prev, [noteId]: next };
       });
     },

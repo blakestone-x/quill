@@ -29,6 +29,7 @@ const userDataDir = app.getPath('userData');
 const notesDir = join(userDataDir, 'notes');
 // Last exact on-disk bytes loaded or saved by this session, by note path.
 const noteRevisions = new Map<string, string>();
+const deletedNoteIds = new Set<string>();
 
 function noteRevision(contents: Buffer | string): string {
   return createHash('sha256').update(contents).digest('hex');
@@ -345,7 +346,7 @@ function replaceNote(path: string, content: string) {
 
 ipcMain.handle('notes:write', (_e, id: string, content: string) => {
   const p = notePath(id);
-  if (!p) return false;
+  if (!p || deletedNoteIds.has(id)) return false;
   mkdirSync(dirname(p), { recursive: true });
   replaceNote(p, content);
   noteRevisions.set(p, noteRevision(content));
@@ -354,11 +355,31 @@ ipcMain.handle('notes:write', (_e, id: string, content: string) => {
 
 ipcMain.handle('notes:delete', (_e, id: string) => {
   const p = notePath(id);
-  if (p && existsSync(p)) unlinkSync(p);
-  if (p) noteRevisions.delete(p);
+  if (!p) throw new Error('Note deletion rejected');
+  const prior = lstatSync(p, { throwIfNoEntry: false });
+  if (prior && (!prior.isFile() || prior.nlink > 1)) {
+    throw new Error('Cannot delete a linked or non-regular note file');
+  }
+  const currentRevision = prior ? noteRevision(readFileSync(p)) : undefined;
+  if (currentRevision !== noteRevisions.get(p)) {
+    throw new Error('This note changed on disk. Quill did not delete it.');
+  }
+  // Like autosave, this detects a changed starting revision, not a lock
+  // against another writer replacing the file between compare and unlink.
+  if (prior) unlinkSync(p);
+  noteRevisions.delete(p);
+  // A queued renderer callback cannot recreate the note or its local log.
+  deletedNoteIds.add(id);
+
   const ap = agentLogPath(id);
-  if (ap && existsSync(ap)) unlinkSync(ap);
-  return true;
+  try {
+    if (ap && existsSync(ap)) unlinkSync(ap);
+    return { logCleanupFailed: false };
+  } catch {
+    // The note is already gone. Do not report a failed note deletion and
+    // leave its tab open as if its Markdown could still be saved.
+    return { logCleanupFailed: true };
+  }
 });
 
 // ── Agent log IPC ──
@@ -370,7 +391,7 @@ ipcMain.handle('agent-log:read', (_e, id: string) => {
 
 ipcMain.handle('agent-log:write', (_e, id: string, content: string) => {
   const p = agentLogPath(id);
-  if (!p) return false;
+  if (!p || deletedNoteIds.has(id)) return false;
   mkdirSync(dirname(p), { recursive: true });
   writeFileSync(p, content);
   return true;

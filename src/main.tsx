@@ -28,7 +28,7 @@ if (typeof window !== 'undefined' && typeof (window as any).quill === 'undefined
     deleteNote: async (id: string) => {
       notes.delete(id);
       agentLogs.delete(id);
-      return true;
+      return { logCleanupFailed: false };
     },
     readAgentLog: async (id: string) => agentLogs.get(id) ?? null,
     writeAgentLog: async (id: string, content: string) => {

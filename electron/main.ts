@@ -422,7 +422,15 @@ ipcMain.handle('agent-log:write', (_e, id: string, content: string) => {
   const p = agentLogPath(id);
   if (!p || deletedNoteIds.has(id)) return false;
   mkdirSync(dirname(p), { recursive: true });
-  writeFileSync(p, content);
+  const prior = lstatSync(p, { throwIfNoEntry: false });
+  if (prior) {
+    if (!prior.isFile() || prior.nlink > 1) {
+      throw new Error('Cannot save a linked or non-regular agent log');
+    }
+    accessSync(p, constants.W_OK);
+  }
+  // A failed edit or clear must not truncate the previous conversation.
+  replaceFile(p, content, prior, 0o600);
   return true;
 });
 

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { isCompositionKey } from '../lib/keyboard';
 import { Key, Send, Sparkles, StopCircle, Trash2, X } from 'lucide-react';
 import clsx from 'clsx';
@@ -51,7 +51,18 @@ export default function AgentPanel({
   const draggingRef = useRef(false);
   const scrollRef = useRef<HTMLDivElement>(null);
   const matchRef = useRef<HTMLElement>(null);
-  const abortRef = useRef<AbortController | null>(null);
+  const activeRequest = useRef<{ controller: AbortController; dropBlank: () => void } | null>(null);
+
+  const stopRequest = useCallback(() => {
+    const request = activeRequest.current;
+    if (!request) return;
+    // Disown the request before abort: its callbacks may run after a new send.
+    activeRequest.current = null;
+    request.controller.abort();
+    request.dropBlank();
+  }, []);
+
+  useEffect(() => stopRequest, [stopRequest]);
 
   useEffect(() => {
     (async () => {
@@ -97,29 +108,44 @@ export default function AgentPanel({
   };
 
   const cancel = () => {
-    abortRef.current?.abort();
-    abortRef.current = null;
+    stopRequest();
     setPendingNoteId(null);
   };
 
   const send = async () => {
     const prompt = input.trim();
-    if (!prompt || !apiKey || busy) return;
+    if (!prompt || !apiKey || activeRequest.current) return;
+    const controller = new AbortController();
+    const placeholder: ChatMessage = { role: 'assistant', content: '', ts: Date.now() };
+    // Once text arrives the reducer replaces the placeholder with a new
+    // message. Removing only the original object keeps any partial reply.
+    let hasText = false;
+    const dropBlank = () => {
+      if (!hasText) onChangeMessages((prev) => prev.filter((turn) => turn !== placeholder));
+    };
+    const request = { controller, dropBlank };
+    activeRequest.current = request;
+    const isCurrent = () => activeRequest.current === request;
+    const finish = () => {
+      activeRequest.current = null;
+      setPendingNoteId(null);
+      dropBlank();
+    };
+
     onResumeChat();
     const userMsg: ChatMessage = { role: 'user', content: prompt, ts: Date.now() };
-    onChangeMessages((prev) => [...prev, userMsg, { role: 'assistant', content: '', ts: Date.now() }]);
+    onChangeMessages((prev) => [...prev, userMsg, placeholder]);
     setInput('');
     setPendingNoteId(noteId);
     setError(null);
-
-    const controller = new AbortController();
-    abortRef.current = controller;
     const priorMessages = [...messages, userMsg];
     const system = buildSystemPrompt(contextTitle, context);
 
     await streamChat(apiKey, priorMessages, system, {
       signal: controller.signal,
       onDelta: (text) => {
+        if (!isCurrent() || !text) return;
+        hasText = true;
         onChangeMessages((prev) => {
           const next = [...prev];
           const last = next[next.length - 1];
@@ -130,18 +156,12 @@ export default function AgentPanel({
         });
       },
       onDone: () => {
-        setPendingNoteId(null);
-        abortRef.current = null;
+        if (isCurrent()) finish();
       },
       onError: (e) => {
+        if (!isCurrent()) return;
         setError({ noteId, message: e.message });
-        setPendingNoteId(null);
-        onChangeMessages((prev) => {
-          const last = prev[prev.length - 1];
-          if (last && last.role === 'assistant' && !last.content) return prev.slice(0, -1);
-          return prev;
-        });
-        abortRef.current = null;
+        finish();
       }
     });
   };

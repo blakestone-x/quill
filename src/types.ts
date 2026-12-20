@@ -23,6 +23,14 @@ export interface Pane {
 export type PaneMode = 'edit' | 'preview';
 
 export type Layout = 'single' | 'v' | 'h' | 'grid';
+export interface WorkspaceSettings {
+  panes: Pane[];
+  layout: Layout;
+  vRatio: number;
+  hRatio: number;
+  agentWidth: number;
+}
+
 export type SplitMode = 'none' | 'horizontal' | 'vertical';
 export type DropEdge = 'center' | 'left' | 'right' | 'top' | 'bottom';
 

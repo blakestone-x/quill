@@ -18,6 +18,9 @@ if (typeof window !== 'undefined' && typeof (window as any).quill === 'undefined
     deleteStore: async (k: string) => {
       mem.delete(k);
     },
+    saveWorkspace: async (workspace: Record<string, unknown>) => {
+      for (const [key, value] of Object.entries(workspace)) mem.set(key, value);
+    },
     allSettings: async () => Object.fromEntries(mem.entries()),
     listNotes: async () => [...notes.keys()],
     readNote: async (id: string) => notes.get(id) ?? null,

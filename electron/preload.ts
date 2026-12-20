@@ -1,4 +1,5 @@
 import { contextBridge, ipcRenderer } from 'electron';
+import type { WorkspaceSettings } from '../src/types';
 
 export type UpdaterStatus =
   | { kind: 'available'; version: string }
@@ -36,6 +37,7 @@ const api = {
   getStore: <T = unknown>(key: string) => ipcRenderer.invoke('settings:get', key) as Promise<T | undefined>,
   setStore: (key: string, value: unknown) => ipcRenderer.invoke('settings:set', key, value),
   deleteStore: (key: string) => ipcRenderer.invoke('settings:delete', key),
+  saveWorkspace: (workspace: WorkspaceSettings) => ipcRenderer.invoke('settings:save-workspace', workspace) as Promise<void>,
   allSettings: () => ipcRenderer.invoke('settings:all') as Promise<Record<string, unknown>>,
 
   // notes

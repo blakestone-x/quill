@@ -169,10 +169,9 @@ export default function App() {
     if (!loaded) return;
     // Queue workspace state before another UI action can close the window.
     // The same flush used for note writes can then drain it on close.
-    autosave.queue('workspace:settings', 250, async () => {
-      await Promise.all(Object.entries({ panes, layout, vRatio, hRatio, agentWidth })
-        .map(([key, value]) => window.quill.setStore(key, value)));
-    }, (error) => flashToast(`Could not save workspace: ${String(error)}`));
+    autosave.queue('workspace:settings', 250,
+      () => window.quill.saveWorkspace({ panes, layout, vRatio, hRatio, agentWidth }),
+      (error) => flashToast(`Could not save workspace: ${String(error)}`));
   }, [loaded, panes, layout, vRatio, hRatio, agentWidth, autosave, flashToast]);
 
   const finish = useCallback(async (action: () => Promise<unknown>) => {

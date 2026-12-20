@@ -14,10 +14,12 @@ import {
   readdirSync,
   renameSync,
   unlinkSync,
-  writeFileSync
+  writeFileSync,
+  type Stats
 } from 'fs';
 import { join, dirname } from 'path';
 import { buildMarkdown } from '../src/lib/frontmatter';
+import type { WorkspaceSettings } from '../src/types';
 
 const isDev = !app.isPackaged;
 let mainWindow: BrowserWindow | null = null;
@@ -74,7 +76,7 @@ function flushSettings() {
   clearTimeout(saveTimer);
   saveTimer = null;
   try {
-    writeFileSync(settingsPath, JSON.stringify(settings, null, 2));
+    writeSettings(settings);
   } catch (e) {
     console.error('Failed to save settings:', e);
   }
@@ -83,6 +85,15 @@ function flushSettings() {
 function queueSaveSettings() {
   if (saveTimer) clearTimeout(saveTimer);
   saveTimer = setTimeout(flushSettings, 200);
+}
+
+function writeSettings(next: Settings) {
+  const prior = lstatSync(settingsPath, { throwIfNoEntry: false });
+  if (prior) {
+    if (!prior.isFile() || prior.nlink > 1) throw new Error('Settings must be a regular unlinked file');
+    accessSync(settingsPath, constants.W_OK);
+  }
+  replaceFile(settingsPath, JSON.stringify(next, null, 2), prior, 0o600);
 }
 
 function safeId(id: string): string {
@@ -215,8 +226,8 @@ function createWindow() {
     queueSaveSettings();
   });
 
-  // Renderer autosaves have reached main by here. Do not let quitting
-  // discard the pending disk write, including on platforms that stay open.
+  // Workspace autosave has its own disk acknowledgment. Flush other
+  // pending settings (such as window bounds) when the window closes.
   mainWindow.on('closed', flushSettings);
 
   mainWindow.webContents.setWindowOpenHandler(({ url }) => {
@@ -284,6 +295,20 @@ ipcMain.handle('settings:delete', (_e, key: string) => {
   delete settings[key];
   queueSaveSettings();
 });
+ipcMain.handle('settings:save-workspace', (_e, workspace: WorkspaceSettings) => {
+  const { panes, layout, vRatio, hRatio, agentWidth } = workspace;
+  const next = { ...settings, panes, layout, vRatio, hRatio, agentWidth };
+  try {
+    writeSettings(next);
+  } catch {
+    // The renderer keeps this revision dirty and can retry. Do not expose
+    // config paths or the underlying error (settings may contain secrets).
+    throw new Error('Workspace settings could not be saved');
+  }
+  settings = next;
+  if (saveTimer) clearTimeout(saveTimer);
+  saveTimer = null;
+});
 ipcMain.handle('settings:all', () => ({ ...settings }));
 
 // ── Notes IPC ──
@@ -323,9 +348,13 @@ function replaceNote(path: string, content: string) {
   }
   // This detects a changed starting revision, not a lock against other writers
   // between this check and the atomic replacement.
+  replaceFile(path, content, prior);
+}
+
+function replaceFile(path: string, content: string, prior?: Stats, mode = 0o666) {
   const temporary = `${path}.${randomUUID()}.tmp`;
   // Open exclusively; do not remove a temp entry we did not create.
-  const fd = openSync(temporary, 'wx', prior ? 0o600 : 0o666);
+  const fd = openSync(temporary, 'wx', prior ? 0o600 : mode);
   let replaced = false;
   try {
     try {

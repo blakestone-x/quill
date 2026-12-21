@@ -5,7 +5,7 @@ const assert = require('node:assert/strict');
 async function exercise() {
   const get = selector => document.querySelector(selector);
   const all = selector => [...document.querySelectorAll(selector)];
-  const bodies = () => all('textarea');
+  const bodies = () => all('textarea:not([aria-hidden])');
   async function waitFor(predicate) {
     for (let i = 0; i < 100; i++) {
       if (predicate()) return;

@@ -24,18 +24,19 @@ async function exercise() {
   const pause = () => new Promise(resolve => setTimeout(resolve, 30));
   const all = selector => [...document.querySelectorAll(selector)];
   for (let i = 0; i < 100 && all('textarea').length !== 2; i++) await pause();
-  const [left, right] = all('textarea');
+  const left = document.querySelector('[data-quill-pane=left] textarea');
+  const right = () => document.querySelector('[data-quill-pane=right] textarea');
   async function cycle(options = {}) {
     const event = new KeyboardEvent('keydown', {
       bubbles: true, cancelable: true, ctrlKey: true, key: 'Tab', ...options
     });
     document.activeElement.dispatchEvent(event);
     await pause();
-    return [event.defaultPrevented, right.value.trim()];
+    return [event.defaultPrevented, right().value.trim()];
   }
   left.focus();
   const single = await cycle();
-  right.focus();
+  right().focus();
   const steps = [
     await cycle(), await cycle({ repeat: true }), await cycle(),
     await cycle({ shiftKey: true }), await cycle({ shiftKey: true })
@@ -44,7 +45,7 @@ async function exercise() {
   for (const options of [{ ctrlKey: false }, { altKey: true }, { isComposing: true }]) {
     ignored.push(await cycle(options));
   }
-  const retained = document.activeElement === right;
+  const retained = document.activeElement === right();
   all('button[data-tab-id]').at(-1).focus();
   const fromTab = await cycle();
   return { single, steps, ignored, retained, fromTab,

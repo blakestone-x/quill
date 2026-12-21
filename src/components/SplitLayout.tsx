@@ -270,6 +270,7 @@ function PaneCell({ pane, paneIdx, props }: PaneCellProps) {
             focusTitleSignal={titleFocusSignal}
             onTitleFocusHandled={props.onTitleFocusHandled}
             bodyOverride={bodyOverride}
+            previewing={paneMode === 'preview' && !showStart}
           />
         ) : (
           <div className="flex-1 flex items-center justify-center text-paper-200/40 text-xs font-mono p-4 text-center">

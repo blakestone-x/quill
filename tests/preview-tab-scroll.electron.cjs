@@ -34,7 +34,7 @@ async function exercise() {
   }
 
   const previews = () => all('[aria-label="Markdown preview"]');
-  await waitFor(() => previews().length === 2 && all('textarea').length === 2);
+  await waitFor(() => previews().length === 2 && all('textarea:not([aria-hidden])').length === 2);
   const [left, right] = previews();
   if (previews().includes(document.activeElement)) {
     throw new Error('Restoring a preview must not move keyboard focus into it');
@@ -53,7 +53,7 @@ async function exercise() {
     focus: document.activeElement === previews()[1], other: left.scrollTop };
 
   previews()[1].scrollTop = 900;
-  const editor = all('textarea')[0];
+  const editor = all('textarea:not([aria-hidden])')[0];
   Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set.call(
     editor, editor.value + '\n\nUpdated in another pane.'
   );

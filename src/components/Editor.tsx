@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { isCompositionKey } from '../lib/keyboard';
 import clsx from 'clsx';
@@ -17,6 +17,7 @@ interface Props {
   scrollSignal?: ScrollSignal;
   onScrollHandled: (token: number) => void;
   bodyOverride?: React.ReactNode;
+  previewing?: boolean;
   focusTitleSignal?: string;
   onTitleFocusHandled: (noteId: string) => void;
 }
@@ -27,6 +28,7 @@ export default function Editor({
   scrollSignal,
   onScrollHandled,
   bodyOverride,
+  previewing = false,
   focusTitleSignal,
   onTitleFocusHandled
 }: Props) {
@@ -38,41 +40,49 @@ export default function Editor({
   }, [note.content, bodyOverride]);
 
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
-  const readingPlace = useRef<{
-    id: string;
-    text: string;
-    start: number;
-    end: number;
-    direction: HTMLTextAreaElement['selectionDirection'];
-    top: number;
-  } | null>(null);
-
-  // React detaches the ref before removing the textarea for preview. Capture
-  // the live selection and scroll then, not after the element is offscreen.
+  const transferEditorFocus = useRef(false);
   const attachEditor = useCallback((editor: HTMLTextAreaElement | null) => {
-    const previous = textareaRef.current;
-    textareaRef.current = editor;
-    // Blank notes can also unmount the body to show the start screen. Don't
-    // steal focus from the title field when the user starts naming one.
-    if (!editor && previous && previous.value.trim()) {
-      readingPlace.current = {
-        id: note.id,
-        text: previous.value,
-        start: previous.selectionStart,
-        end: previous.selectionEnd,
-        direction: previous.selectionDirection,
-        top: previous.scrollTop
-      };
-      return;
+    if (!editor) {
+      const previous = textareaRef.current;
+      // A keyboard tab switch from the editor should keep focus in the
+      // editor, but never transfer that note's native undo history.
+      transferEditorFocus.current = Boolean(previous && document.activeElement === previous);
+    } else {
+      if (transferEditorFocus.current && !editor.hasAttribute('aria-hidden')) {
+        editor.focus({ preventScroll: true });
+      }
+      transferEditorFocus.current = false;
     }
-    const place = readingPlace.current;
-    readingPlace.current = null;
-    // A tab switch or an edit in another pane invalidates those offsets.
-    if (!editor || !place || place.id !== note.id || place.text !== editor.value) return;
-    editor.focus({ preventScroll: true });
-    editor.setSelectionRange(place.start, place.end, place.direction);
-    editor.scrollTop = place.top;
-  }, [note.id]);
+    textareaRef.current = editor;
+  }, []);
+  useLayoutEffect(() => {
+    // A tab can show the start screen instead of an editor. Only carry
+    // focus across a textarea replacement in the same commit.
+    if (!textareaRef.current) transferEditorFocus.current = false;
+  });
+
+  const readingPlace = useRef<{ id: string; text: string } | null>(null);
+  const wasPreviewing = useRef(previewing);
+
+  useLayoutEffect(() => {
+    const enteringPreview = previewing && !wasPreviewing.current;
+    const leavingPreview = !previewing && wasPreviewing.current;
+    wasPreviewing.current = previewing;
+    const editor = textareaRef.current;
+    if (enteringPreview) {
+      readingPlace.current = editor?.value.trim() ? { id: note.id, text: editor.value } : null;
+    } else if (leavingPreview) {
+      const place = readingPlace.current;
+      readingPlace.current = null;
+      if (editor && place?.id === note.id && place.text === editor.value) {
+        // The mounted control retains its own selection, scroll and native
+        // undo/redo. A changed note/source must not take this focus path.
+        editor.focus({ preventScroll: true });
+      }
+    } else if (readingPlace.current?.id !== note.id) {
+      readingPlace.current = null;
+    }
+  }, [note.id, previewing]);
 
   const titleRef = useRef<HTMLInputElement>(null);
   const [flash, setFlash] = useState(false);
@@ -122,7 +132,7 @@ export default function Editor({
       return;
     }
     const ta = textareaRef.current;
-    if (!ta) return;
+    if (!ta || previewing) return;
     ta.focus();
     ta.selectionStart = scrollSignal.position;
     ta.selectionEnd = scrollSignal.position;
@@ -142,7 +152,7 @@ export default function Editor({
     } finally {
       probe.remove();
     }
-  }, [scrollSignal, onScrollHandled]);
+  }, [scrollSignal, onScrollHandled, previewing]);
 
   const handleKeyDown = useCallback(
     (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
@@ -238,7 +248,7 @@ export default function Editor({
             if (e.key !== 'Enter' || isCompositionKey(e.nativeEvent) ||
                 e.ctrlKey || e.metaKey || e.altKey || e.shiftKey || e.repeat) return;
             const editor = textareaRef.current;
-            if (!editor) return; // Start screen or Markdown preview
+            if (!editor || previewing) return; // Start screen or Markdown preview
             e.preventDefault();
             editor.focus();
           }}
@@ -249,9 +259,14 @@ export default function Editor({
         />
       </div>
       <div className="flex-1 min-h-0 relative">
-        {bodyOverride ?? (
+        {/* Hide a previewed editor without unmounting its native undo stack.
+            Visibility also removes the field from pointer and keyboard focus
+            without changing its scroll dimensions. */}
+        {(!bodyOverride || previewing) && (
           <textarea
+            key={note.id}
             ref={attachEditor}
+            aria-hidden={previewing || undefined}
             value={note.content}
             onChange={(e) => onChange({ content: e.target.value })}
             onKeyDown={handleKeyDown}
@@ -259,10 +274,12 @@ export default function Editor({
             spellCheck
             className={clsx(
               'absolute inset-0 w-full h-full px-4 py-3 bg-transparent text-paper-100 resize-none outline-none font-mono text-[13px] leading-[1.6] placeholder:text-paper-200/30 transition-colors duration-500',
+              previewing && 'invisible',
               flash && 'bg-amber-500/10'
             )}
           />
         )}
+        {bodyOverride}
       </div>
       {!bodyOverride && (
         <div className="px-4 py-1 border-t border-ink-800 flex items-center justify-between text-[10px] text-paper-200/60 font-mono no-drag">

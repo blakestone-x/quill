@@ -94,11 +94,14 @@ export default function AgentPanel({
     // Don't let incoming tokens pull the selected passage out of view.
     if (searchHit) return;
     scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: 'smooth' });
-  }, [messages, busy, searchHit]);
+  }, [messages, busy, searchHit, keyLoaded]);
 
   useEffect(() => {
-    matchRef.current?.scrollIntoView({ block: 'center', behavior: 'instant' });
-  }, [searchHit, apiKey]);
+    const match = matchRef.current;
+    if (!match) return;
+    scrollRef.current?.focus({ preventScroll: true });
+    match.scrollIntoView({ block: 'center', behavior: 'instant' });
+  }, [searchHit, keyLoaded]);
 
   const saveKey = async (k: string) => {
     const trimmed = k.trim();
@@ -196,12 +199,13 @@ export default function AgentPanel({
           </button>
         </div>
 
-        {!apiKey ? (
-          <ApiKeyPrompt onSave={saveKey} />
-        ) : (
+        {(apiKey || messages.length > 0) && (
           <>
             <div
               ref={scrollRef}
+              role="region"
+              aria-label="Agent conversation"
+              tabIndex={0}
               className="flex-1 overflow-y-auto px-3 py-3 space-y-3 text-[13px] min-h-0 selectable"
             >
               {messages.length === 0 && (
@@ -248,6 +252,11 @@ export default function AgentPanel({
             >
               Note: <span className="text-amber-400">{contextTitle || 'Untitled'}</span>
             </div>
+          </>
+        )}
+
+        {apiKey ? (
+          <>
             <div className="p-2 flex gap-2 no-drag">
               <textarea
                 key={noteId}
@@ -306,6 +315,15 @@ export default function AgentPanel({
               </button>
             </div>
           </>
+        ) : messages.length > 0 ? (
+          <details key={noteId} className="shrink-0 max-h-[45%] overflow-y-auto border-t border-ink-700 no-drag">
+            <summary className="cursor-pointer px-3 py-2 text-[11px] text-paper-200">
+              Set up an API key to send messages
+            </summary>
+            <ApiKeyPrompt onSave={saveKey} />
+          </details>
+        ) : (
+          <ApiKeyPrompt onSave={saveKey} />
         )}
       </div>
     </div>

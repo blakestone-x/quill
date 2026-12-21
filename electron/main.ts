@@ -31,9 +31,10 @@ const userDataDir = app.getPath('userData');
 const notesDir = join(userDataDir, 'notes');
 // Last exact on-disk bytes loaded or saved by this session, by note path.
 const noteRevisions = new Map<string, string>();
+const agentLogRevisions = new Map<string, string>();
 const deletedNoteIds = new Set<string>();
 
-function noteRevision(contents: Buffer | string): string {
+function fileRevision(contents: Buffer | string): string {
   return createHash('sha256').update(contents).digest('hex');
 }
 
@@ -355,7 +356,7 @@ ipcMain.handle('notes:read', (_e, id: string) => {
   } catch {
     throw new Error('A note is not valid UTF-8');
   }
-  noteRevisions.set(p, noteRevision(bytes));
+  noteRevisions.set(p, fileRevision(bytes));
   return content;
 });
 
@@ -366,7 +367,7 @@ function replaceNote(path: string, content: string) {
     // Atomic replacement still respects the existing file's write permissions.
     accessSync(path, constants.W_OK);
   }
-  const currentRevision = prior ? noteRevision(readFileSync(path)) : undefined;
+  const currentRevision = prior ? fileRevision(readFileSync(path)) : undefined;
   if (currentRevision !== noteRevisions.get(path)) {
     throw new Error('This note changed on disk. Quill did not save your edit; you can copy it from this window.');
   }
@@ -402,7 +403,7 @@ ipcMain.handle('notes:write', (_e, id: string, content: string) => {
   if (!p || deletedNoteIds.has(id)) return false;
   mkdirSync(dirname(p), { recursive: true });
   replaceNote(p, content);
-  noteRevisions.set(p, noteRevision(content));
+  noteRevisions.set(p, fileRevision(content));
   return true;
 });
 
@@ -413,7 +414,7 @@ ipcMain.handle('notes:delete', (_e, id: string) => {
   if (prior && (!prior.isFile() || prior.nlink > 1)) {
     throw new Error('Cannot delete a linked or non-regular note file');
   }
-  const currentRevision = prior ? noteRevision(readFileSync(p)) : undefined;
+  const currentRevision = prior ? fileRevision(readFileSync(p)) : undefined;
   if (currentRevision !== noteRevisions.get(p)) {
     throw new Error('This note changed on disk. Quill did not delete it.');
   }
@@ -427,6 +428,7 @@ ipcMain.handle('notes:delete', (_e, id: string) => {
   const ap = agentLogPath(id);
   try {
     if (ap && existsSync(ap)) unlinkSync(ap);
+    if (ap) agentLogRevisions.delete(ap);
     return { logCleanupFailed: false };
   } catch {
     // The note is already gone. Do not report a failed note deletion and
@@ -438,14 +440,21 @@ ipcMain.handle('notes:delete', (_e, id: string) => {
 // ── Agent log IPC ──
 ipcMain.handle('agent-log:read', (_e, id: string) => {
   const p = agentLogPath(id);
-  if (!p || !existsSync(p)) return null;
-  return readFileSync(p, 'utf-8');
+  if (!p) return null;
+  try {
+    const bytes = readFileSync(p);
+    agentLogRevisions.set(p, fileRevision(bytes));
+    return bytes.toString('utf8');
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
+    agentLogRevisions.delete(p);
+    return null;
+  }
 });
 
 ipcMain.handle('agent-log:write', (_e, id: string, content: string) => {
   const p = agentLogPath(id);
   if (!p || deletedNoteIds.has(id)) return false;
-  mkdirSync(dirname(p), { recursive: true });
   const prior = lstatSync(p, { throwIfNoEntry: false });
   if (prior) {
     if (!prior.isFile() || prior.nlink > 1) {
@@ -453,8 +462,15 @@ ipcMain.handle('agent-log:write', (_e, id: string, content: string) => {
     }
     accessSync(p, constants.W_OK);
   }
-  // A failed edit or clear must not truncate the previous conversation.
+  const currentRevision = prior ? fileRevision(readFileSync(p)) : undefined;
+  if (currentRevision !== agentLogRevisions.get(p)) {
+    throw new Error('Agent conversation changed on disk. Quill did not replace it. Copy any unsaved text from the Agent panel.');
+  }
+  mkdirSync(dirname(p), { recursive: true });
+  // Compare the original bytes, then stage/replace. Like notes, this does
+  // not lock out an external writer between the comparison and replacement.
   replaceFile(p, content, prior, 0o600);
+  agentLogRevisions.set(p, fileRevision(content));
   return true;
 });
 

@@ -71,7 +71,8 @@ Everything lives in `%APPDATA%\Quill`:
   (their source lines and relative order) in the local note.
 - `agent-log/<id>.md`: the agent conversation for each note, timestamped per message.
   Saved Quill logs escape message lines that look like transcript headings and preserve message indentation, line breaks, and trailing spaces on reopen. Legacy logs are read as before and use Quill’s versioned format the next time Quill saves them.
-  A failed transcript write leaves the previous log intact. Quill shows a save error and retries the pending log when you close the window; retrying the local save does not resend a message.
+  A failed transcript write leaves the last on-disk log intact. Autosave and **Clear conversation** refuse to replace an externally changed log, recreate a removed one, or overwrite a file that appeared where no log existed at load time.
+  If an appended turn cannot be saved, select and copy the unsaved text from the open Agent panel before reconciling the files. Normal Close retries the pending save without resending, and stays blocked if the conflict persists. If you have the original version and want to restore it to retry, first keep the external version in a separate file. Unsaved text remains in memory only; a forced exit can lose it. Quill does not merge transcripts or lock out other editors between comparing and replacing the file.
 - `settings.json`: window bounds, layout, and the Anthropic API key. The key is stored in plaintext, so treat the folder as sensitive.
 
 If a saved note cannot be read on startup, Quill shows a recovery screen

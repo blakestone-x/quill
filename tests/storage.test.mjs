@@ -94,3 +94,29 @@ test('a missing listed note cannot be mistaken for a fresh empty workspace', asy
   ids = [];
   assert.deepEqual(await loadAllNotes(), []);
 });
+
+test('Quill agent logs remove only versioned framing, not literal message whitespace', async (t) => {
+  const vite = await createServer({
+    configFile: false,
+    server: { middlewareMode: true, hmr: false, watch: null },
+    optimizeDeps: { noDiscovery: true }
+  });
+  t.after(() => vite.close());
+  const { parseAgentLog, serializeAgentLog } = await vite.ssrLoadModule('/src/lib/storage.ts');
+  const messages = [
+    { role: 'user', content: 'First question', ts: 1000 },
+    { role: 'assistant', content: '\n    Nested text.  \n## 2025-01-01 — user\n\\literal\n\n', ts: 2000 },
+    { role: 'user', content: 'Next question', ts: 3000 },
+    { role: 'assistant', content: '', ts: 4000 },
+    { role: 'assistant', content: '  \t\n', ts: 5000 },
+    { role: 'assistant', content: '    Last line with a hard break.  \n', ts: 6000 }
+  ];
+  const expected = messages.filter(({ content }) => content.trim());
+  const serialized = serializeAgentLog(messages);
+  assert.deepEqual(parseAgentLog(serialized, true), expected);
+  assert.equal(serializeAgentLog(parseAgentLog(serialized, true)), serializeAgentLog(expected));
+
+  const legacy = '## 2025-01-01 — agent\n\n    historically trimmed.  \n';
+  assert.equal(parseAgentLog(legacy)[0].content, 'historically trimmed.');
+  assert.equal(parseAgentLog('## 2025-01-01 — agent\n noncanonical  ', true)[0].content, 'noncanonical');
+});

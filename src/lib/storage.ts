@@ -111,7 +111,7 @@ export function parseAgentLog(body: string, escaped = false): ChatMessage[] {
   for (const line of lines) {
     const m = line.match(MSG_HEADING);
     if (m) {
-      if (current) messages.push(finishMessage(current));
+      if (current) messages.push(finishMessage(current, escaped));
       const parsed = Date.parse(m[1]);
       current = {
         role: m[2] === 'user' ? 'user' : 'assistant',
@@ -125,16 +125,25 @@ export function parseAgentLog(body: string, escaped = false): ChatMessage[] {
       current.content.push(bodyLine);
     }
   }
-  if (current) messages.push(finishMessage(current));
-  return messages.filter((m) => m.content.length > 0);
+  if (current) messages.push(finishMessage(current, escaped));
+  // Whitespace-only turns are not usable conversation entries.
+  return messages.filter((m) => m.content.trim().length > 0);
 }
 
 function finishMessage(current: {
   role: 'user' | 'assistant';
   content: string[];
   ts?: number;
-}): ChatMessage {
-  return { role: current.role, content: current.content.join('\n').trim(), ts: current.ts };
+}, escaped: boolean): ChatMessage {
+  const lines = current.content;
+  // The versioned writer inserts exactly one empty line after the heading
+  // and one at the end of each record (also for the final record). Remove
+  // only that framing; edge whitespace can be part of the message Markdown.
+  // Keep the historical interpretation of legacy/noncanonical records.
+  const content = escaped && lines.length >= 2 && lines[0] === '' && lines.at(-1) === ''
+    ? lines.slice(1, -1).join('\n')
+    : lines.join('\n').trim();
+  return { role: current.role, content, ts: current.ts };
 }
 
 export function serializeAgentLog(messages: ChatMessage[]): string {

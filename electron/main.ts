@@ -59,15 +59,28 @@ interface Settings {
   [k: string]: unknown;
 }
 
+let settingsLoadFailed = false;
 let settings: Settings = loadSettings();
 
 function loadSettings(): Settings {
   try {
-    if (existsSync(settingsPath)) return JSON.parse(readFileSync(settingsPath, 'utf-8'));
-  } catch (e) {
-    console.error('Failed to load settings:', e);
+    const bytes = readFileSync(settingsPath);
+    const parsed: unknown = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes));
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      throw new Error('Expected a settings object');
+    }
+    settingsLoadFailed = false;
+    return parsed as Settings;
+  } catch (error) {
+    // A genuinely new profile may start with defaults. An unreadable
+    // existing file must not be replaced by those defaults.
+    settingsLoadFailed = (error as NodeJS.ErrnoException).code !== 'ENOENT';
+    return { schemaVersion: 1 };
   }
-  return { schemaVersion: 1 };
+}
+
+function requireLoadedSettings() {
+  if (settingsLoadFailed) throw new Error('Workspace settings could not be loaded');
 }
 
 let saveTimer: NodeJS.Timeout | null = null;
@@ -83,11 +96,13 @@ function flushSettings() {
 }
 
 function queueSaveSettings() {
+  if (settingsLoadFailed) return;
   if (saveTimer) clearTimeout(saveTimer);
   saveTimer = setTimeout(flushSettings, 200);
 }
 
 function writeSettings(next: Settings) {
+  requireLoadedSettings();
   const prior = lstatSync(settingsPath, { throwIfNoEntry: false });
   if (prior) {
     if (!prior.isFile() || prior.nlink > 1) throw new Error('Settings must be a regular unlinked file');
@@ -112,7 +127,7 @@ function agentLogPath(id: string): string | null {
 
 // One-time migration from legacy quill-data.json to v1 layout.
 function migrateFromLegacyIfNeeded() {
-  if (!existsSync(legacyDataPath)) return;
+  if (settingsLoadFailed || !existsSync(legacyDataPath)) return;
   // If notes dir already has .md files, assume migration already happened.
   try {
     const existing = readdirSync(notesDir).filter((f) => f.endsWith('.md'));
@@ -309,7 +324,16 @@ ipcMain.handle('settings:save-workspace', (_e, workspace: WorkspaceSettings) => 
   if (saveTimer) clearTimeout(saveTimer);
   saveTimer = null;
 });
-ipcMain.handle('settings:all', () => ({ ...settings }));
+ipcMain.handle('settings:all', () => {
+  // Only retry after a startup read failure. Normal callers still see
+  // the current in-memory settings, including pending healthy writes.
+  if (settingsLoadFailed) {
+    settings = loadSettings();
+    requireLoadedSettings();
+    migrateFromLegacyIfNeeded();
+  }
+  return { ...settings };
+});
 
 // ── Notes IPC ──
 ipcMain.handle('notes:list', () => {

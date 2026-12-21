@@ -77,6 +77,9 @@ Everything lives in `%APPDATA%\Quill`:
 If a saved note cannot be read on startup, Quill shows a recovery screen
 instead of opening an empty workspace. Check that the data folder and note
 files are available, then choose **Retry** to reopen the saved workspace.
+If Quill cannot load `settings.json` at startup, it leaves the file intact
+and waits for you to repair or restore it before **Retry** opens the workspace.
+A missing settings file is treated as a new workspace.
 If Quill cannot save changes to the layout or open tabs, it keeps the
 window open on a normal close. Make the data folder and regular
 `settings.json` file writable, then close again to retry.

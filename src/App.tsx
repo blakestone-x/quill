@@ -55,7 +55,7 @@ export default function App() {
   const [agentOpen, setAgentOpen] = useState(false);
   const [agentWidth, setAgentWidth] = useState(340);
   const [loaded, setLoaded] = useState(false);
-  const [loadFailed, setLoadFailed] = useState(false);
+  const [loadFailed, setLoadFailed] = useState<'settings' | 'notes' | null>(null);
   const [loadAttempt, setLoadAttempt] = useState(0);
   const [searchOpen, setSearchOpen] = useState(false);
   const nextScrollToken = useRef(0);
@@ -88,8 +88,15 @@ export default function App() {
   useEffect(() => {
     let current = true;
     const initialize = async () => {
-      const [settings, pinState, kbAvail] = await Promise.all([
-        window.quill.allSettings(),
+      let settings;
+      try {
+        settings = await window.quill.allSettings();
+      } catch {
+        if (current) setLoadFailed('settings');
+        return;
+      }
+      if (!current) return;
+      const [pinState, kbAvail] = await Promise.all([
         window.quill.isAlwaysOnTop(),
         window.quill.knowledgeBaseAvailable()
       ]);
@@ -154,7 +161,7 @@ export default function App() {
       setLoaded(true);
     };
     void initialize().catch(() => {
-      if (current) setLoadFailed(true);
+      if (current) setLoadFailed('notes');
     });
     return () => { current = false; };
   }, [loadAttempt]);
@@ -791,14 +798,16 @@ export default function App() {
         {loadFailed ? (
           <div className="max-w-md px-6 text-center">
             <div role="alert">
-              <p className="font-bold">Could not load notes</p>
-              <p className="mt-2">Check that your Quill data folder is readable and its notes use valid UTF-8, then retry.</p>
+              <p className="font-bold">{loadFailed === 'settings' ? 'Could not load workspace settings' : 'Could not load notes'}</p>
+              <p className="mt-2">{loadFailed === 'settings'
+                ? 'Repair or restore settings.json in your Quill data folder, then retry. Quill has not replaced it.'
+                : 'Check that your Quill data folder is readable and its notes use valid UTF-8, then retry.'}</p>
             </div>
             <div className="mt-4 flex justify-center gap-3">
               <button
                 type="button"
                 className="rounded border border-amber-500/60 px-3 py-1.5 hover:bg-ink-800"
-                onClick={() => { setLoadFailed(false); setLoadAttempt((attempt) => attempt + 1); }}
+                onClick={() => { setLoadFailed(null); setLoadAttempt((attempt) => attempt + 1); }}
               >
                 Retry
               </button>
